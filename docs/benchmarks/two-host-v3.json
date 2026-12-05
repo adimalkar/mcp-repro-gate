@@ -1,0 +1,3731 @@
+{
+  "benchmarkVersion": 3,
+  "surfaces": ["facade", "views", "one-call"],
+  "rubric": "exact-function-v3",
+  "source": {
+    "revision": "6eabc20f04f1a0fe9edede5ab36a4338000bd155",
+    "gitSourceTree": "9f8a4384e512993cd9781f54e643baf19dd28733",
+    "manifestDigest": "sha256:051a4eb4afcf75e3e0495f4216e887f7691129ec5d7fbbcba283f5d4d55eba53"
+  },
+  "versions": {
+    "graph": "codebase-memory-mcp 0.9.0",
+    "graphDigest": "sha256:9f5a306d54a8248f736939a42cd19678273731d735f6a1c9a92659b5e2585e32",
+    "codex": "codex-cli 0.172.0",
+    "claude": "2.1.337 (Claude Code)",
+    "node": "v22.23.5",
+    "reprogate": "ce6b142c190724bc0294e33a8f859f9f6fa62c2e"
+  },
+  "runs": [
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "canonicalJson",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 28218,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 23764,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 181907,
+        "cached_input_tokens": 158976,
+        "output_tokens": 904
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3368,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 7348,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "canonicalJson",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 27947,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 18898,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 156274,
+        "cached_input_tokens": 122112,
+        "output_tokens": 840
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 942,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 4908,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "canonicalJson",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 20395,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 13184,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 109825,
+        "cached_input_tokens": 98432,
+        "output_tokens": 666
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1116,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 5082,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "canonicalJson",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18059,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 8,
+      "toolResultBytes": 24684,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 8607,
+        "cache_read_input_tokens": 45842,
+        "output_tokens": 1562
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 917,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3483,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 7463,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "canonicalJson",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18254,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 18901,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 7068,
+        "cache_read_input_tokens": 43254,
+        "output_tokens": 1499
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1057,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5023,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "canonicalJson",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 9864,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 6428,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 4291,
+        "cache_read_input_tokens": 13742,
+        "output_tokens": 981
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1231,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 5197,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "evaluatePolicy",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 24266,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 16982,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 179887,
+        "cached_input_tokens": 145280,
+        "output_tokens": 747
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 914,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3020,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "evaluatePolicy",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 16454,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 11268,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 108551,
+        "cached_input_tokens": 81920,
+        "output_tokens": 493
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1088,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3194,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "evaluatePolicy",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 23691,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 22020,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 109050,
+        "cached_input_tokens": 100608,
+        "output_tokens": 647
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3426,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5546,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "evaluatePolicy",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18451,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 16985,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 6735,
+        "cache_read_input_tokens": 43354,
+        "output_tokens": 1220
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1029,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3135,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "evaluatePolicy",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 8926,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 4512,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 3937,
+        "cache_read_input_tokens": 13757,
+        "output_tokens": 696
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1203,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3309,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "evaluatePolicy",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18126,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 22023,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 8098,
+        "cache_read_input_tokens": 44688,
+        "output_tokens": 1213
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3541,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5661,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "verifyExecutionReceipt",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 17523,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 11530,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 109392,
+        "cached_input_tokens": 85504,
+        "output_tokens": 477
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1124,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3420,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "verifyExecutionReceipt",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 28221,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 22230,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 178995,
+        "cached_input_tokens": 171520,
+        "output_tokens": 659
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3436,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5746,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "verifyExecutionReceipt",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 21975,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 17244,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 156257,
+        "cached_input_tokens": 145024,
+        "output_tokens": 653
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 950,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3246,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "verifyExecutionReceipt",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": true,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 9645,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 4774,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 4010,
+        "cache_read_input_tokens": 13790,
+        "output_tokens": 731
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1239,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3535,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "verifyExecutionReceipt",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 20070,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 8,
+      "toolResultBytes": 22534,
+      "toolErrors": 1,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 16,
+        "cache_creation_input_tokens": 8377,
+        "cache_read_input_tokens": 52889,
+        "output_tokens": 1410
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 301,
+          "error": true
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3551,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5861,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "verifyExecutionReceipt",
+      "repetition": 1,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": true,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 17102,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 17247,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 6819,
+        "cache_read_input_tokens": 43419,
+        "output_tokens": 1258
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1065,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3361,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "canonicalJson",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 27737,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 23764,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 181834,
+        "cached_input_tokens": 173824,
+        "output_tokens": 910
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3368,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 7348,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "canonicalJson",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 29659,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 18898,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 177317,
+        "cached_input_tokens": 152960,
+        "output_tokens": 894
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 942,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 4908,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "canonicalJson",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 20831,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 13184,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 109814,
+        "cached_input_tokens": 98944,
+        "output_tokens": 666
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1116,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 5082,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "canonicalJson",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18183,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 23767,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 8366,
+        "cache_read_input_tokens": 44596,
+        "output_tokens": 1507
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3483,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 7463,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "canonicalJson",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18450,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 18901,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 7092,
+        "cache_read_input_tokens": 43306,
+        "output_tokens": 1509
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1057,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5023,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "canonicalJson",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 9768,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 6428,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 4291,
+        "cache_read_input_tokens": 13746,
+        "output_tokens": 981
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1231,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 5197,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "evaluatePolicy",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 25346,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 16982,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 180468,
+        "cached_input_tokens": 173568,
+        "output_tokens": 721
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 914,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3020,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "evaluatePolicy",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 17469,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 11268,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 109356,
+        "cached_input_tokens": 103296,
+        "output_tokens": 479
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1088,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3194,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "evaluatePolicy",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 24999,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 22020,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 132730,
+        "cached_input_tokens": 125696,
+        "output_tokens": 666
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3426,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5546,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "evaluatePolicy",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 17730,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 16985,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 6751,
+        "cache_read_input_tokens": 43357,
+        "output_tokens": 1230
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1029,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3135,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "evaluatePolicy",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 9279,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 4512,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 3933,
+        "cache_read_input_tokens": 13760,
+        "output_tokens": 696
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1203,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3309,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "evaluatePolicy",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 17772,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 22023,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 8105,
+        "cache_read_input_tokens": 44704,
+        "output_tokens": 1215
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3541,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5661,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "verifyExecutionReceipt",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 16292,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 11530,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 108821,
+        "cached_input_tokens": 98176,
+        "output_tokens": 449
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1124,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3420,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "verifyExecutionReceipt",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 24515,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 22230,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 132700,
+        "cached_input_tokens": 120832,
+        "output_tokens": 639
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3436,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5746,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "verifyExecutionReceipt",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 27729,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 17244,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 179697,
+        "cached_input_tokens": 166912,
+        "output_tokens": 677
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 950,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3246,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "verifyExecutionReceipt",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 8790,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 4774,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 4013,
+        "cache_read_input_tokens": 13788,
+        "output_tokens": 726
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1239,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3535,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "verifyExecutionReceipt",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": true,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 19683,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 22233,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 8187,
+        "cache_read_input_tokens": 44803,
+        "output_tokens": 1260
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3551,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5861,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "verifyExecutionReceipt",
+      "repetition": 2,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": true,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 17147,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 8,
+      "toolResultBytes": 18164,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 7075,
+        "cache_read_input_tokens": 44729,
+        "output_tokens": 1320
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 917,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1065,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3361,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "canonicalJson",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 26797,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 23764,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 134647,
+        "cached_input_tokens": 122112,
+        "output_tokens": 855
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3368,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 7348,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "canonicalJson",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 30837,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 7,
+      "toolResultBytes": 18096,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 176971,
+        "cached_input_tokens": 142720,
+        "output_tokens": 889
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 942,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 4908,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "canonicalJson",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 29890,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 13184,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 108795,
+        "cached_input_tokens": 93056,
+        "output_tokens": 688
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1116,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 5082,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "canonicalJson",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 19606,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 23767,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 8366,
+        "cache_read_input_tokens": 44596,
+        "output_tokens": 1507
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3483,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 7463,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "canonicalJson",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 19526,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 18901,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 7099,
+        "cache_read_input_tokens": 43313,
+        "output_tokens": 1513
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1057,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5023,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "canonicalJson",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 9537,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 6428,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 4296,
+        "cache_read_input_tokens": 13753,
+        "output_tokens": 981
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1231,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 5197,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "evaluatePolicy",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 21296,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 16982,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 133005,
+        "cached_input_tokens": 126464,
+        "output_tokens": 650
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 914,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3020,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "evaluatePolicy",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 17392,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 11268,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 109366,
+        "cached_input_tokens": 103296,
+        "output_tokens": 479
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1088,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3194,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "evaluatePolicy",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 23883,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 22020,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 181799,
+        "cached_input_tokens": 174080,
+        "output_tokens": 701
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3426,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5546,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "evaluatePolicy",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": true,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18143,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 16985,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 6763,
+        "cache_read_input_tokens": 43389,
+        "output_tokens": 1238
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1029,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3135,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "evaluatePolicy",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 10235,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 4512,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 3931,
+        "cache_read_input_tokens": 13757,
+        "output_tokens": 696
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1203,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3309,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "evaluatePolicy",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18159,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 22023,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 8094,
+        "cache_read_input_tokens": 44729,
+        "output_tokens": 1216
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3541,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5661,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "one-call",
+      "task": "verifyExecutionReceipt",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 17656,
+      "toolListResponses": 1,
+      "toolListBytes": 12159,
+      "toolCallResponses": 3,
+      "toolResultBytes": 11530,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 108608,
+        "cached_input_tokens": 103296,
+        "output_tokens": 505
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 6986,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1124,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3420,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "facade",
+      "task": "verifyExecutionReceipt",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 26429,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 22230,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 182420,
+        "cached_input_tokens": 153344,
+        "output_tokens": 673
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3436,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5746,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "codex",
+      "model": "gpt-6.2-sol",
+      "surface": "views",
+      "task": "verifyExecutionReceipt",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 30654,
+      "toolListResponses": 1,
+      "toolListBytes": 10155,
+      "toolCallResponses": 8,
+      "toolResultBytes": 17244,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 131161,
+        "cached_input_tokens": 104064,
+        "output_tokens": 658
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 2976,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 802,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1732,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 5990,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 770,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 950,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 778,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3246,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "one-call",
+      "task": "verifyExecutionReceipt",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": true,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 9073,
+      "toolListResponses": 1,
+      "toolListBytes": 12307,
+      "toolCallResponses": 2,
+      "toolResultBytes": 4774,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 4010,
+        "cache_read_input_tokens": 13789,
+        "output_tokens": 731
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 1239,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.call",
+          "bytes": 3535,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "facade",
+      "task": "verifyExecutionReceipt",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": false,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 18484,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 22233,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 8200,
+        "cache_read_input_tokens": 44835,
+        "output_tokens": 1260
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3551,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 5861,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    },
+    {
+      "host": "claude",
+      "model": "sonnet",
+      "surface": "views",
+      "task": "verifyExecutionReceipt",
+      "repetition": 3,
+      "completed": true,
+      "status": 0,
+      "signal": null,
+      "failure": null,
+      "pass": true,
+      "answerCorrect": true,
+      "answerFenced": true,
+      "executed": true,
+      "shellUsed": false,
+      "durationMs": 16777,
+      "toolListResponses": 1,
+      "toolListBytes": 10303,
+      "toolCallResponses": 7,
+      "toolResultBytes": 17247,
+      "toolErrors": 0,
+      "toolResultTokens": null,
+      "usage": {
+        "input_tokens": 14,
+        "cache_creation_input_tokens": 6818,
+        "cache_read_input_tokens": 43445,
+        "output_tokens": 1260
+      },
+      "calls": [
+        {
+          "method": "tools/call",
+          "tool": "catalog.search",
+          "bytes": 3091,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 6105,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "catalog.describe",
+          "bytes": 1847,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 885,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 1065,
+          "error": false,
+          "graphTool": "search_graph"
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.plan",
+          "bytes": 893,
+          "error": false
+        },
+        {
+          "method": "tools/call",
+          "tool": "action.run",
+          "bytes": 3361,
+          "error": false,
+          "graphTool": "get_code_snippet"
+        }
+      ],
+      "state": "passed"
+    }
+  ]
+}
