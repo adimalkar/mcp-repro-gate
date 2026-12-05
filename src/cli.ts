@@ -10,6 +10,7 @@ import { SqliteExecutionStore } from "./execution-store.js";
 import { runArtifactDigest, runCatalogImport } from "./catalog-cli.js";
 import { runGitReviewCli } from "./git-review-cli.js";
 import { runHeldApproval } from "./held-approval-cli.js";
+import { runPolicyPreviewCli } from "./policy-preview-cli.js";
 import {
   formatResearchReport,
   measurePage,
@@ -98,7 +99,7 @@ function verifyReceiptFile(
 }
 
 const USAGE =
-  "Usage: reprogate [serve [--config <absolute-path>] [--handoff-config <absolute-path>]|demo|approve [--config <absolute-path>] <target> <action-id>|verify-receipt [--config <absolute-path>] <receipt.json>|catalog import --config <absolute-path> --backend <name> --effects <effects> ...|artifact digest <absolute-path>|bench facade [--json]|research-server [--allow-host <host>]... [--search-endpoint <url> [--search-endpoint-private]]|bench research [--html <file> --query <text>] [--json]|handoff <hook|brief|adopt> --config <absolute-path> ...|git-review <prepare|sign|import|check|revoke|promote|resume|status|recover> ...]\n";
+  "Usage: reprogate [serve [--config <absolute-path>] [--handoff-config <absolute-path>]|demo|approve [--config <absolute-path>] <target> <action-id>|verify-receipt [--config <absolute-path>] <receipt.json>|catalog import --config <absolute-path> --backend <name> --effects <effects> ...|artifact digest <absolute-path>|bench facade [--json]|research-server [--allow-host <host>]... [--search-endpoint <url> [--search-endpoint-private]]|bench research [--html <file> --query <text>] [--json]|handoff <hook|brief|adopt> --config <absolute-path> ...|git-review <prepare|sign|import|check|revoke|promote|resume|status|recover> ...|policy preview --config <absolute-path> (--candidate-config|--candidate-policy) <absolute-path> --cases <absolute-path>]\n";
 
 async function main(): Promise<void> {
   const command = process.argv[2] ?? "serve";
@@ -416,6 +417,13 @@ async function main(): Promise<void> {
       stdout: (text) => process.stdout.write(text),
       stderr: (text) => process.stderr.write(text),
       stdin: readStdin,
+    });
+    return;
+  }
+  if (command === "policy") {
+    process.exitCode = runPolicyPreviewCli(process.argv.slice(3), {
+      stdout: (text) => process.stdout.write(text),
+      stderr: (text) => process.stderr.write(text),
     });
     return;
   }

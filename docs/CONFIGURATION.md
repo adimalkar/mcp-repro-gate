@@ -116,6 +116,56 @@ node dist/src/cli.js verify-receipt --config /absolute/path/reprogate.json ./rec
 
 Several `serve` processes, for example one per agent host, can share one `databasePath`. Each capability still runs at most once. A process that begins an execution owns it under a lease that it renews every 10 seconds while the call is running, and which lapses 30 seconds after the last renewal. At startup, `serve` records as `indeterminate` only the executions whose owner's lease has lapsed. The CLI reports how many executions remain `prepared` after recovery. A worker that just exited can hold an unexpired lease. A crashed process's executions are recovered by the first startup after its lease lapses. Keep the database on a local filesystem: SQLite locking is not reliable over network filesystems, and leases compare wall clocks.
 
+## Preview a policy change
+
+`reprogate policy preview` compares the policy in a runtime config with a candidate over cases you supply, before you deploy it:
+
+```bash
+node dist/src/cli.js policy preview \
+  --config /absolute/path/reprogate.json \
+  --candidate-config /absolute/path/reprogate.next.json \
+  --cases /absolute/path/cases.json
+```
+
+`--candidate-policy <absolute-path>` takes a bare policy object instead of a whole config. A candidate config must have the same catalog, in any order: a catalog change moves decisions for reasons the preview does not attribute.
+
+The preview reads those three files and writes a JSON report to stdout. It reads only the catalog and policy from each config. It never opens the database, starts a backend, checks a backend file or needs a secret, so it runs in CI where none of them exist. It plans, approves and executes nothing. Exit status is 0 with a report, 1 on an error, and 2 on a usage error.
+
+The cases file follows [`schemas/policy-preview-cases.schema.json`](../schemas/policy-preview-cases.schema.json) (at most 1,000 cases, unique ids, no duplicate JSON keys):
+
+```json
+{
+  "previewVersion": 1,
+  "cases": [
+    { "id": "publish", "toolRef": "release.publish" },
+    {
+      "id": "pending-release",
+      "envelope": { "envelopeVersion": 1, "actionId": "sha256:…" }
+    }
+  ]
+}
+```
+
+A case names a catalog tool, or carries the complete envelope of a persisted plan (abbreviated above), for example the `envelope` that `action.inspect` returns. Policy decides by tool and effect, never by arguments, and an envelope holds only a digest of its arguments. A case with an `arguments` member, or any other unknown member, is refused. Error messages name paths and keys, never values. The report carries no arguments, principal or approval.
+
+The report keeps two questions apart:
+
+- `decisions`, one per case: the decision under each policy and the change, `same`, `widened` (less strict) or `narrowed` (more strict). Tool cases also list each effect's decision and the rule that made it. `summary.decisions.newDenials` counts cases that become `deny`.
+- `plans`, one per envelope case: whether the plan is `unchanged` or `invalidated`. A plan binds the digest of the whole policy. Any change to the policy, even a rule for another tool, invalidates every current plan and every approval, held approval or Git approval bound to one. The decision can stay `same` while the plan is invalidated. A reformatted policy with the same canonical digest invalidates nothing.
+
+A case the preview cannot decide is `undetermined`, with a `reason`:
+
+| Reason                                                   | Meaning                                                                                                   |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `unknown_tool`                                           | The catalog has no such `toolRef`.                                                                        |
+| `envelope_digest_mismatch`                               | The envelope's `actionId` does not match its contents.                                                    |
+| `plan_tool_not_in_catalog`                               | No catalog tool still matches the plan's tool, schema and authority.                                      |
+| `planned_under_other_policy`                             | The plan bound a policy other than the current one, so it is already stale.                               |
+| `current_policy_ambiguous`, `candidate_policy_ambiguous` | Rules of equal priority disagree for this tool. That policy would refuse to plan it.                      |
+| `current_aliases_disagree`, `candidate_aliases_disagree` | Catalog aliases of the plan's tool get different decisions, so the gateway would treat the plan as stale. |
+
+A plan whose candidate decision is undetermined can still be reported `invalidated`. The preview ignores plan expiry. No command yet exports pending plans from the database, so keep envelopes when you plan or inspect.
+
 ## Host-mediated execution
 
 Most actions need a person to approve them out of band, and the model passes the resulting capability token to `action.execute`. For read-only tools that your policy already decides `allow`, add an optional `mediation` section instead:

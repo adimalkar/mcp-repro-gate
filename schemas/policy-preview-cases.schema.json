@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reprogate.dev/schemas/policy-preview-cases-v1.json",
+  "title": "ReproGate policy preview cases v1",
+  "description": "Cases for reprogate policy preview. A case names a catalog tool or carries the envelope of a persisted plan. Case ids must also be unique, which this schema cannot express. Raw tool arguments are refused.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["previewVersion", "cases"],
+  "properties": {
+    "previewVersion": { "const": 1 },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1000,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "toolRef"],
+            "properties": {
+              "id": { "$ref": "#/$defs/caseId" },
+              "toolRef": { "type": "string", "minLength": 1, "maxLength": 256 }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "envelope"],
+            "properties": {
+              "id": { "$ref": "#/$defs/caseId" },
+              "envelope": { "$ref": "action-envelope-v1.json" }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "caseId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    }
+  }
+}

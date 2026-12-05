@@ -46,6 +46,36 @@ export class InMemoryPlanStore implements PlanStore {
   }
 }
 
+/**
+ * Catalog tools whose identity, schema and authority still match what the
+ * envelope bound. V1 envelopes omit the catalog alias, so several aliases
+ * of one backend tool can match.
+ */
+export function toolsBoundBy(
+  catalog: Iterable<CatalogTool>,
+  envelope: ActionEnvelopeV1,
+): CatalogTool[] {
+  const sameSet = (listed: string[] | undefined, bound: string[]) =>
+    JSON.stringify([...new Set(listed ?? [])].sort()) ===
+    JSON.stringify([...new Set(bound)].sort());
+  return [...catalog].filter(
+    (tool) =>
+      tool.serverRef === envelope.tool.serverRef &&
+      tool.toolName === envelope.tool.toolName &&
+      tool.artifactDigest === envelope.tool.artifactDigest &&
+      digestCanonical(tool.inputSchema) === envelope.tool.schemaDigest &&
+      sameSet(tool.effects, envelope.authority.effects) &&
+      sameSet(tool.scopes, envelope.authority.scopes) &&
+      sameSet(tool.filesystemRoots, envelope.authority.filesystemRoots) &&
+      sameSet(
+        tool.networkDestinations,
+        envelope.authority.networkDestinations,
+      ) &&
+      sameSet(tool.secretHandles, envelope.authority.secretHandles) &&
+      sameSet(tool.sensitivityLabels, envelope.input.sensitivityLabels),
+  );
+}
+
 export class ReproGateKernel {
   readonly #catalog: Map<string, CatalogTool>;
   readonly #policy: PolicyV1;
@@ -183,27 +213,8 @@ export class ReproGateKernel {
    * or undefined if its tool, schema, authority or policy has changed.
    */
   currentDecision(envelope: ActionEnvelopeV1): Decision | undefined {
-    const sameSet = (catalog: string[] | undefined, bound: string[]) =>
-      JSON.stringify([...new Set(catalog ?? [])].sort()) ===
-      JSON.stringify([...new Set(bound)].sort());
     let decision: Decision | undefined;
-    for (const tool of this.#catalog.values()) {
-      if (
-        tool.serverRef !== envelope.tool.serverRef ||
-        tool.toolName !== envelope.tool.toolName ||
-        tool.artifactDigest !== envelope.tool.artifactDigest ||
-        digestCanonical(tool.inputSchema) !== envelope.tool.schemaDigest ||
-        !sameSet(tool.effects, envelope.authority.effects) ||
-        !sameSet(tool.scopes, envelope.authority.scopes) ||
-        !sameSet(tool.filesystemRoots, envelope.authority.filesystemRoots) ||
-        !sameSet(
-          tool.networkDestinations,
-          envelope.authority.networkDestinations,
-        ) ||
-        !sameSet(tool.secretHandles, envelope.authority.secretHandles) ||
-        !sameSet(tool.sensitivityLabels, envelope.input.sensitivityLabels)
-      )
-        continue;
+    for (const tool of toolsBoundBy(this.#catalog.values(), envelope)) {
       const policy = evaluatePolicy(this.#policy, tool.toolRef, tool.effects);
       // V1 envelopes omit the catalog alias. Conflicting decisions for the
       // same bound identity cannot be attributed to the original plan.

@@ -32,7 +32,7 @@ const effectSchema = z.enum([
 const decisionSchema = z.enum(["allow", "approval_required", "deny"]);
 const stringArray = z.array(z.string().min(1));
 
-const catalogToolSchema = z
+export const catalogToolSchema = z
   .object({
     toolRef: z.string().min(1).max(256),
     serverRef: z.string().min(1),
@@ -49,7 +49,7 @@ const catalogToolSchema = z
   })
   .strict();
 
-const policySchema = z
+export const policyV1Schema = z
   .object({
     version: z.literal(1),
     defaults: z
@@ -108,7 +108,7 @@ const runtimeConfigSchema = z
     configVersion: z.literal(1),
     databasePath: z.string().min(1),
     catalog: z.array(catalogToolSchema).min(1),
-    policy: policySchema,
+    policy: policyV1Schema,
     backends: z.record(z.string().min(1), backendSchema),
     observer: z
       .object({
@@ -248,6 +248,29 @@ export function loadRuntimeConfig(path: string): RuntimeConfigV1 {
   const config = runtimeConfigSchema.parse(readRuntimeConfigJson(path));
   validateRuntimeConfig(config);
   return config;
+}
+
+/**
+ * The catalog and policy of a runtime config, read the way `serve` reads
+ * them but without checking or opening any file the config names. For
+ * offline tools such as the policy preview, which run where the backends
+ * and the database may not exist.
+ */
+export function readRuntimeConfigPolicy(path: string): {
+  catalog: CatalogTool[];
+  policy: PolicyV1;
+} {
+  const config = runtimeConfigSchema.parse(readRuntimeConfigJson(path));
+  const toolRefs = new Set<string>();
+  for (const tool of config.catalog) {
+    if (toolRefs.has(tool.toolRef))
+      throw new Error(`Duplicate catalog toolRef: ${tool.toolRef}`);
+    toolRefs.add(tool.toolRef);
+  }
+  return {
+    catalog: config.catalog as CatalogTool[],
+    policy: config.policy as PolicyV1,
+  };
 }
 
 export function validateRuntimeConfig(config: RuntimeConfigV1): void {
