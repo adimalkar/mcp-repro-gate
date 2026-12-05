@@ -17,6 +17,7 @@ export * from "./git-plan-binding.js";
 export * from "./git-review-config.js";
 export * from "./kernel.js";
 export * from "./policy.js";
+export * from "./policy-preview.js";
 export * from "./receipt.js";
 export * from "./runtime-config.js";
 export * from "./server.js";
