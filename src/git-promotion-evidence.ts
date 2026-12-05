@@ -240,7 +240,7 @@ const EXPECTED_OID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 
 // Every way the expectation is malformed or the bundle differs from it.
 function expectedReleaseProblems(
-  expected: GitPromotionExpectedRelease,
+  expected: Record<keyof GitPromotionExpectedRelease, unknown>,
   actual: GitPromotionExpectedRelease,
   repositoryPath: string | undefined,
 ): string[] {
@@ -283,8 +283,8 @@ class CheckFailed extends Error {}
  * attributes or repository configuration of that clone is involved.
  */
 export function verifyGitPromotionEvidence(
-  bundle: unknown,
-  trustInput: unknown,
+  bundleInput: unknown,
+  trustValue: unknown,
   options: GitPromotionEvidenceOptions = {},
 ): GitPromotionEvidenceReport {
   const checks: GitPromotionEvidenceCheck[] = [];
@@ -307,10 +307,49 @@ export function verifyGitPromotionEvidence(
     }
   };
   try {
-    const trust = attemptTo("trust", () => parseTrust(trustInput));
+    // Read each caller option once, so a check and the work it guards
+    // always see the same value.
+    const { repositoryPath, patch, expected } = attemptTo("options", () => {
+      // JavaScript callers can pass anything; check what was given.
+      const { repositoryPath, patch, expected } = options as Record<
+        keyof GitPromotionEvidenceOptions,
+        unknown
+      >;
+      if (repositoryPath !== undefined && typeof repositoryPath !== "string")
+        throw new Error("repositoryPath must be a string");
+      if (patch !== undefined && !(patch instanceof Uint8Array))
+        throw new Error("patch must be bytes");
+      if (
+        expected !== undefined &&
+        (expected === null || typeof expected !== "object")
+      )
+        throw new Error("expected must be an object");
+      return {
+        repositoryPath,
+        patch: patch === undefined ? undefined : Buffer.from(patch),
+        expected:
+          expected === undefined
+            ? undefined
+            : {
+                repositoryId: Reflect.get(expected, "repositoryId") as unknown,
+                destinationRef: Reflect.get(
+                  expected,
+                  "destinationRef",
+                ) as unknown,
+                candidateCommitOid: Reflect.get(
+                  expected,
+                  "candidateCommitOid",
+                ) as unknown,
+              },
+      };
+    });
+    const trust = attemptTo("trust", () =>
+      parseTrust(plainSnapshot(trustValue)),
+    );
     const parsed = attemptTo("bundle_schema", () => {
-      if (Buffer.byteLength(JSON.stringify(bundle)) > MAX_BUNDLE_BYTES)
-        throw new Error("Bundle is too large");
+      // Every later check, including the signature, reads this one inert
+      // copy: never a getter or proxy that could change between reads.
+      const bundle = plainSnapshot(bundleInput);
       const b = bundleSchema.parse(bundle);
       const manifest = b.manifest;
       if (
@@ -371,7 +410,6 @@ export function verifyGitPromotionEvidence(
     report.attemptId = manifest.attemptId;
     report.outcome = manifest.outcome.state;
     const { attempt, review, admission, outcome } = manifest;
-    const expected = options.expected;
     if (expected !== undefined) {
       const problems = expectedReleaseProblems(
         expected,
@@ -380,7 +418,7 @@ export function verifyGitPromotionEvidence(
           destinationRef: manifest.destinationRef,
           candidateCommitOid: attempt.prepared.candidateCommitOid,
         },
-        options.repositoryPath,
+        repositoryPath,
       );
       check(
         "expected_release",
@@ -424,19 +462,14 @@ export function verifyGitPromotionEvidence(
         outcome.state === "failed" ? "not_promoted" : "indeterminate";
       return report;
     }
-    if (options.patch !== undefined)
-      check(
-        "patch_digest",
-        sha256(options.patch) === attempt.proposal.patchDigest,
-      );
-    const repositoryPath = options.repositoryPath;
+    if (patch !== undefined)
+      check("patch_digest", sha256(patch) === attempt.proposal.patchDigest);
     if (repositoryPath === undefined) {
       // A patch digest alone says nothing about the resulting commit.
       report.result = "unchecked_effect";
       return report;
     }
     const prepared = attempt.prepared;
-    const patch = options.patch;
     const verifyObjects = (git: GitObjectReader): void => {
       attemptTo("candidate_commit", () => {
         const raw = git(["cat-file", "commit", prepared.candidateCommitOid]);
@@ -502,6 +535,15 @@ export function verifyGitPromotionEvidence(
     report.result = "failed";
     return report;
   }
+}
+
+// Plain JSON data, read once and bounded, as the CLI's file reader gives.
+function plainSnapshot(value: unknown): unknown {
+  const text = JSON.stringify(value);
+  if (typeof text !== "string") throw new Error("Input is not JSON data");
+  if (Buffer.byteLength(text) > MAX_BUNDLE_BYTES)
+    throw new Error("Input is too large");
+  return JSON.parse(text) as unknown;
 }
 
 /**

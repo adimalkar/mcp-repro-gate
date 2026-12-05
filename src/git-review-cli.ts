@@ -1116,16 +1116,6 @@ function runExportEvidence(options: Options, io: GitReviewCliIo): number {
 }
 
 function runVerifyEvidence(options: Options, io: GitReviewCliIo): number {
-  const bundle = readJsonFile(
-    option(options, "bundle"),
-    MAX_BUNDLE_BYTES,
-    "Evidence bundle",
-  );
-  const trust = readJsonFile(
-    option(options, "trust"),
-    MAX_BUNDLE_BYTES,
-    "Evidence trust",
-  );
   const repo = options.get("repo");
   const patchPath = options.get("patch");
   const expect = [
@@ -1142,6 +1132,17 @@ function runVerifyEvidence(options: Options, io: GitReviewCliIo): number {
   } else if (repo === undefined) {
     throw new UsageError("The --expect-* options also need --repo");
   }
+  // Usage is settled before any input file is opened.
+  const bundle = readJsonFile(
+    option(options, "bundle"),
+    MAX_BUNDLE_BYTES,
+    "Evidence bundle",
+  );
+  const trust = readJsonFile(
+    option(options, "trust"),
+    MAX_BUNDLE_BYTES,
+    "Evidence trust",
+  );
   const report = verifyGitPromotionEvidence(bundle, trust, {
     ...(repo === undefined ? {} : { repositoryPath: resolve(repo) }),
     ...(patchPath === undefined ? {} : { patch: readPatch(patchPath) }),

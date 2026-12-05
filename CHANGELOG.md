@@ -43,6 +43,7 @@ All notable changes will be documented in this file. The project follows [Semant
 
 ### Fixed
 
+- `verifyGitPromotionEvidence` reads its bundle, trust and options once, as a bounded plain-data copy, so a getter or proxy can no longer show the signature check one manifest and the later checks another. Malformed options from JavaScript callers fail an `options` check instead of throwing. `git-review verify-evidence` reports incomplete `--expect-*` options as usage errors (exit 2) before opening any file.
 - `git gc --prune=now` or `git repack -a -d` between preparation and promotion no longer deletes the candidate and spends its one-use approval: its pack carries a Git keep file until the attempt is resolved or its unreserved fence is released. A candidate that is missing anyway is named in the error.
 - Several `serve` processes sharing one database: startup recovery recorded every in-progress execution `indeterminate`, including a call another live process was still running, whose receipt then could not be stored. Executions are now owned under a renewed lease (`execution_owners`, `executions.owner_id`), and recovery skips those whose owner's lease is live; `serve` reports them on stderr. Executions from before this change are recovered as before. An execution whose outcome cannot be stored is reported as `ExecutionIndeterminateError` rather than a generic error. Multi-process fixtures cover capability races, hard kills and lost downstream responses.
 

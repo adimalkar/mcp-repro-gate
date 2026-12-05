@@ -1232,3 +1232,78 @@ test("an indeterminate promotion never satisfies an expected release", (t) => {
   assert.equal(cliResult.code, 1);
   assert.equal((JSON.parse(cliResult.stdout) as Json).result, "indeterminate");
 });
+
+test("the verifier reads a caller's bundle, trust and options exactly once", (t) => {
+  const s = setup(t);
+  const plain = exportBundle(s, promote(s));
+  const expected = expectedRelease(plain);
+  // A getter that shows the signed value first and another one afterwards.
+  const reads = { repositoryId: 0, repositoryPath: 0, commit: 0 };
+  const manifest = { ...(plain.manifest as Json) };
+  Object.defineProperty(manifest, "repositoryId", {
+    enumerable: true,
+    get: () => (reads.repositoryId++ === 0 ? expected.repositoryId : "x/y"),
+  });
+  const shifting = { ...plain, manifest };
+  const options = {
+    get repositoryPath() {
+      return reads.repositoryPath++ === 0 ? s.f.root : undefined;
+    },
+    expected: {
+      ...expected,
+      get candidateCommitOid() {
+        return reads.commit++ === 0 ? expected.candidateCommitOid : "0";
+      },
+    },
+  };
+  const report = verifyGitPromotionEvidence(
+    shifting,
+    s.trust,
+    options as unknown as GitPromotionEvidenceOptions,
+  );
+  assert.equal(report.result, "verified", JSON.stringify(report));
+  assert.deepEqual(reads, { repositoryId: 1, repositoryPath: 1, commit: 1 });
+
+  // Malformed options from JavaScript callers fail as a check, not a throw.
+  for (const bad of [
+    { expected: null },
+    { expected: "release" },
+    { patch: "diff" },
+    { repositoryPath: 1 },
+  ])
+    assert.equal(
+      failedAt(
+        verifyGitPromotionEvidence(
+          plain,
+          s.trust,
+          bad as unknown as GitPromotionEvidenceOptions,
+        ),
+      ),
+      "options",
+      JSON.stringify(bad),
+    );
+
+  // Usage is checked before any input file is opened.
+  const missing = join(s.f.scratch, "missing.json");
+  for (const args of [
+    ["--expect-ref", expected.destinationRef],
+    [
+      "--expect-repository-id",
+      expected.repositoryId,
+      "--expect-ref",
+      expected.destinationRef,
+      "--expect-commit",
+      expected.candidateCommitOid,
+    ],
+  ]) {
+    const result = cli([
+      "verify-evidence",
+      "--bundle",
+      missing,
+      "--trust",
+      missing,
+      ...args,
+    ]);
+    assert.equal(result.code, 2, result.stderr);
+  }
+});
