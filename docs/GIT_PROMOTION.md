@@ -143,6 +143,39 @@ The patch itself is not included. `manifestDigest` is the SHA-256 of the manifes
 - **`indeterminate`:** the outcome is `indeterminate`: the write was admitted but its effect is not proven. Signatures and links are still checked.
 - **`failed`:** a check failed. The report names it.
 
+### Check the release you expect
+
+A bundle proves what one promotion did, not that it is the promotion you are about to ship. A bundle for another branch or an older commit can pass every check above. The expected release is an additional check on otherwise valid evidence: give the verifier the release you expect, taken from your own trusted source and never from the bundle:
+
+```bash
+node dist/src/cli.js git-review verify-evidence --bundle bundle.json --trust trust.json --repo . \
+  --expect-repository-id example/repository \
+  --expect-ref refs/heads/release \
+  --expect-commit "$(git rev-parse HEAD)"
+```
+
+- The three `--expect-*` options go together, and need `--repo`: an expected release can only be `verified`, never `unchecked_effect`.
+- `--expect-ref` is the full ref name. `--expect-commit` is the full lowercase commit ID; an abbreviated one is refused.
+- The `expected_release` check runs straight after the signature and schema checks. A mismatch fails the bundle even when its outcome is `failed` or `indeterminate`, and the detail names every field that differs.
+- A matching `failed` or `indeterminate` bundle still exits 1.
+
+In a release job, take the expected commit from the checkout being released, and the trust policy from a place the evidence producer cannot write. If one job supplies both `bundle.json` and `trust.json`, it also chooses which host and operator keys the verifier accepts. Here the policy is committed in the protected release branch, and only the bundle comes from the evidence artifact:
+
+```yaml
+- uses: actions/checkout@v5
+  with:
+    ref: release
+    fetch-depth: 0
+- run: |
+    node dist/src/cli.js git-review verify-evidence \
+      --bundle evidence/bundle.json --trust .reprogate/promotion-trust.json --repo . \
+      --expect-repository-id example/repository \
+      --expect-ref refs/heads/release \
+      --expect-commit "$(git rev-parse HEAD)"
+```
+
+This binds the bundle to the commit the job builds. It still does not read the live destination ref on the host, and the job's checkout is only as trustworthy as the source it fetched from.
+
 `--repo` must be a clone you trust; any clone that has the objects works, including one that only fetched them. The effect checks run in an empty disposable repository that borrows that clone's object store through Git alternates, so the clone's working tree, attributes, index and configuration never take part.
 
 What a `verified` result does not cover:
