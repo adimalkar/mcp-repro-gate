@@ -244,11 +244,17 @@ export function measure(
     ),
   );
   let answer: Record<string, unknown> = {};
+  // Rubric v3 accepts one Markdown fence around the whole answer, and
+  // records it, so a format slip is counted apart from a wrong answer.
+  const fence =
+    typeof result.answer === "string"
+      ? /^```(?:json)?\n((?:(?!```)[\s\S])*)\n```$/u.exec(result.answer.trim())
+      : null;
   if (typeof result.answer === "string") {
     try {
-      answer = object(JSON.parse(result.answer.trim()));
+      answer = object(JSON.parse(fence?.[1] ?? result.answer.trim()));
     } catch {
-      // An answer outside the requested JSON format fails the fixture.
+      // Any other answer outside the requested JSON format fails.
     }
   }
   let failure: string | null = null;
@@ -298,6 +304,7 @@ export function measure(
             : null),
     pass: complete && !result.shellUsed && executed && answerCorrect,
     answerCorrect,
+    answerFenced: fence !== null,
     executed,
     shellUsed: result.shellUsed,
     durationMs: Date.now() - start,
@@ -611,7 +618,7 @@ async function main() {
       writeReport({
         benchmarkVersion: 3,
         surfaces,
-        rubric: "exact-function-v2",
+        rubric: "exact-function-v3",
         source,
         versions,
         runs,

@@ -55,7 +55,13 @@ const privateMarker = "discard-this-host-output";
 const stubHost = `
 const fs = require("node:fs");
 const env=process.env;
-const answer = JSON.stringify({path: "src/canonical-json.ts", source: env.FIXTURE_SOURCE});
+const json = JSON.stringify({path: "src/canonical-json.ts", source: env.FIXTURE_SOURCE});
+const answer = ({
+  fenced: "\\n\`\`\`json\\n" + json + "\\n\`\`\`\\n",
+  "fenced-plain": "\`\`\`\\n" + json + "\\n\`\`\`",
+  prose: "Here it is: " + json,
+  "two-fences": "\`\`\`json\\n" + json + "\\n\`\`\`\\n\`\`\`json\\n" + json + "\\n\`\`\`",
+})[env.FIXTURE_MODE] ?? json;
 const answerEvent = {type: "item.completed", item: {type: "agent_message", text: answer}};
 const calls = ["search_graph", "get_code_snippet"].map(name => ({
   method:"tools/call", bytes:37, error:false,
@@ -90,7 +96,7 @@ function fixtureRun(cwd: string, trial: Trial, answer: string, mode = "ok") {
       spawnSync(process.execPath, ["-e", stubHost], options),
   );
 }
-test("rubric v2 uses exactly one complete exported function from the fixture", (t) => {
+test("rubric v3 uses exactly one complete exported function from the fixture", (t) => {
   const dir = scratch(t);
   const [trial] = trialSchedule(1, "a", "b");
   assert.ok(trial);
@@ -112,6 +118,19 @@ test("rubric v2 uses exactly one complete exported function from the fixture", (
     const run = fixtureRun(mkdtempSync(join(dir, "run-")), trial, answer);
     assert.equal(run.answerCorrect, correct);
     assert.equal(run.pass, correct);
+    assert.equal(run.answerFenced, false);
+  }
+  // One fence around the whole answer passes and is recorded; anything
+  // else around the JSON still fails.
+  for (const [mode, correct, fenced] of [
+    ["fenced", true, true],
+    ["fenced-plain", true, true],
+    ["prose", false, false],
+    ["two-fences", false, false],
+  ] as const) {
+    const run = fixtureRun(mkdtempSync(join(dir, "run-")), trial, source, mode);
+    assert.equal(run.answerCorrect, correct, mode);
+    assert.equal(run.answerFenced, fenced, mode);
   }
   writeFileSync(file, source + "\n" + source);
   assert.throws(() => pinnedDefinition(dir, trial.task), /ambiguous/u);
