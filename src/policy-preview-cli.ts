@@ -1,9 +1,11 @@
-import { closeSync, fstatSync, openSync, readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 
+import type * as z from "zod/v4";
+
+import { readBoundedRegularFile } from "./bounded-file.js";
 import { canonicalJson } from "./canonical-json.js";
-import { previewPolicyChange } from "./policy-preview.js";
-import { readRuntimeConfigPolicy } from "./runtime-config.js";
+import { issuesText, previewPolicyChange } from "./policy-preview.js";
+import { runtimeConfigSchema } from "./runtime-config.js";
 import { parseUniqueJson } from "./unique-json.js";
 
 export interface PolicyPreviewIo {
@@ -18,29 +20,45 @@ const MAX_DOCUMENT_BYTES = 1024 * 1024;
 
 class UsageError extends Error {}
 
-// Duplicate keys are refused: a reader that kept a different one than the
-// writer intended would preview something other than the file on disk.
+// Every input goes through one reader, stricter than `serve`: duplicate
+// keys, malformed UTF-8 and a byte-order mark are refused, so the preview
+// never evaluates a different document than the one on disk.
 function readJsonDocument(path: string, label: string): unknown {
-  const descriptor = openSync(path, "r");
-  let bytes: Buffer;
-  try {
-    const stat = fstatSync(descriptor);
-    if (!stat.isFile()) throw new Error(`${label} must be a regular file`);
-    if (stat.size > MAX_DOCUMENT_BYTES)
-      throw new Error(`${label} exceeds the 1 MiB limit`);
-    bytes = readFileSync(descriptor);
-  } finally {
-    closeSync(descriptor);
-  }
-  if (bytes.byteLength > MAX_DOCUMENT_BYTES)
-    throw new Error(`${label} exceeds the 1 MiB limit`);
+  const bytes = readBoundedRegularFile(path, label, MAX_DOCUMENT_BYTES);
   try {
     return parseUniqueJson(
-      new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
     );
   } catch {
     throw new Error(`${label} is not valid UTF-8 JSON without duplicate keys`);
   }
+}
+
+type RuntimeConfig = z.infer<typeof runtimeConfigSchema>;
+
+function readConfig(path: string, label: string): RuntimeConfig {
+  const result = runtimeConfigSchema.safeParse(readJsonDocument(path, label));
+  if (!result.success)
+    throw new Error(
+      `${label} is not a Runtime Configuration v1 document: ${issuesText(result.error)}`,
+    );
+  return result.data;
+}
+
+// The parts of a config other than its policy, in a comparable form.
+function withoutPolicy(config: RuntimeConfig): Record<string, string> {
+  const sections: Record<string, string> = {};
+  for (const [key, value] of Object.entries(config)) {
+    if (key === "policy") continue;
+    sections[key] = canonicalJson(
+      key === "catalog"
+        ? [...config.catalog].sort((left, right) =>
+            left.toolRef < right.toolRef ? -1 : 1,
+          )
+        : value,
+    );
+  }
+  return sections;
 }
 
 function parseOptions(args: readonly string[]): Map<string, string> {
@@ -90,42 +108,44 @@ export function runPolicyPreviewCli(
     io.stderr(`${POLICY_PREVIEW_USAGE}\n`);
     return 2;
   }
-  const option = (name: string) => options.get(name);
   try {
-    const configPath = option("--config");
-    const casesPath = option("--cases");
+    const configPath = options.get("--config");
+    const casesPath = options.get("--cases");
     if (configPath === undefined || casesPath === undefined)
       throw new Error("Unreachable: checked options");
-    const { catalog, policy } = readRuntimeConfigPolicy(configPath);
-    const candidateConfigPath = option("--candidate-config");
-    const candidatePolicyPath = option("--candidate-policy");
+    const config = readConfig(configPath, "Config");
+    const candidateConfigPath = options.get("--candidate-config");
+    const candidatePolicyPath = options.get("--candidate-policy");
     let candidate: unknown;
     if (candidateConfigPath !== undefined) {
-      const next = readRuntimeConfigPolicy(candidateConfigPath);
-      // A catalog change moves decisions for reasons the preview does not
-      // attribute. Compare policies over one catalog.
-      const byRef = (tools: typeof catalog) =>
-        canonicalJson(
-          [...tools].sort((left, right) =>
-            left.toolRef < right.toolRef ? -1 : 1,
-          ),
-        );
-      if (byRef(next.catalog) !== byRef(catalog))
+      const next = readConfig(candidateConfigPath, "Candidate config");
+      // The catalog, mediation and every other section also decide what
+      // runs. The preview attributes changes to the policy alone.
+      const before = withoutPolicy(config);
+      const after = withoutPolicy(next);
+      const changed = [
+        ...new Set([...Object.keys(before), ...Object.keys(after)]),
+      ]
+        .filter((key) => before[key] !== after[key])
+        .sort();
+      if (changed.length > 0)
         throw new Error(
-          "The candidate config has a different catalog; the preview compares policies over one catalog",
+          `The candidate config also changes ${changed.join(", ")}; the preview compares policies only`,
         );
       candidate = next.policy;
     } else if (candidatePolicyPath !== undefined)
       candidate = readJsonDocument(candidatePolicyPath, "Candidate policy");
     const report = previewPolicyChange({
-      catalog,
-      current: policy,
+      catalog: config.catalog,
+      current: config.policy,
       candidate,
       cases: readJsonDocument(casesPath, "Cases file"),
     });
     io.stdout(`${JSON.stringify(report, null, 2)}\n`);
     return 0;
   } catch (error) {
+    // Filesystem errors name the path the caller gave; nothing else from
+    // the inputs is echoed.
     io.stderr(
       `${error instanceof Error ? error.message : "Policy preview failed"}\n`,
     );

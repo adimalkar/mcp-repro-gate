@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://reprogate.dev/schemas/policy-preview-cases-v1.json",
   "title": "ReproGate policy preview cases v1",
-  "description": "Cases for reprogate policy preview. A case names a catalog tool or carries the envelope of a persisted plan. Case ids must also be unique, which this schema cannot express. Raw tool arguments are refused.",
+  "description": "Cases for reprogate policy preview. A case names a catalog tool or carries the envelope of a persisted plan. Case ids must also be unique, which this schema cannot express. Raw tool arguments are refused. The preview also accepts envelopes with repeated sensitivity labels, saved before planning removed them, and does not check envelope timestamps.",
   "type": "object",
   "additionalProperties": false,
   "required": ["previewVersion", "cases"],

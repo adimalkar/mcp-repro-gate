@@ -152,18 +152,20 @@ test("a change for another tool keeps decisions but invalidates every current pl
     {
       id: "write-plan",
       actionId: write.envelope.actionId,
-      status: "invalidated",
+      status: "stale",
     },
     {
       id: "search-plan",
       actionId: search.envelope.actionId,
-      status: "invalidated",
+      status: "stale",
     },
   ]);
   assert.deepEqual(report.summary.plans, {
     checked: 2,
     unchanged: 0,
-    invalidated: 2,
+    stale: 2,
+    restored: 0,
+    not_current: 0,
     undetermined: 0,
   });
 });
@@ -256,8 +258,8 @@ test("a new denial and a widened allowance are reported with their rules", () =>
       candidate: { decision: "allow", ruleId: "publish-freely" },
     },
   ]);
-  // A widened decision still needs a new plan: the old one is invalidated.
-  assert.equal(report.plans[0]?.status, "invalidated");
+  // A widened decision still needs a new plan: the old one is stale.
+  assert.equal(report.plans[0]?.status, "stale");
 });
 
 test("cases the preview cannot decide are reported, not guessed", () => {
@@ -320,11 +322,8 @@ test("cases the preview cannot decide are reported, not guessed", () => {
         change: "undetermined",
         reason: "envelope_digest_mismatch",
       },
-      {
-        id: "other-policy",
-        change: "undetermined",
-        reason: "planned_under_other_policy",
-      },
+      // A stale plan still has a decision: policy decides by tool.
+      { id: "other-policy", change: "same", reason: undefined },
       {
         id: "removed-tool",
         change: "undetermined",
@@ -333,12 +332,12 @@ test("cases the preview cannot decide are reported, not guessed", () => {
       { id: "same-policy", change: "same", reason: undefined },
     ],
   );
-  // The plan for an ambiguous tool is still invalidated: it is current now
-  // and the candidate changes the digest it bound.
+  // The plan for an ambiguous tool is current now and stale under the
+  // candidate, which changes the digest it bound.
   assert.deepEqual(
     report.plans.map(({ id, status, reason }) => ({ id, status, reason })),
     [
-      { id: "fetch-plan", status: "invalidated", reason: undefined },
+      { id: "fetch-plan", status: "stale", reason: undefined },
       {
         id: "tampered",
         status: "undetermined",
@@ -346,19 +345,26 @@ test("cases the preview cannot decide are reported, not guessed", () => {
       },
       {
         id: "other-policy",
-        status: "undetermined",
+        status: "not_current",
         reason: "planned_under_other_policy",
       },
       {
         id: "removed-tool",
-        status: "undetermined",
+        status: "not_current",
         reason: "plan_tool_not_in_catalog",
       },
-      { id: "same-policy", status: "invalidated", reason: undefined },
+      { id: "same-policy", status: "stale", reason: undefined },
     ],
   );
-  assert.equal(report.summary.decisions.undetermined, 6);
-  assert.equal(report.summary.plans.undetermined, 3);
+  assert.equal(report.summary.decisions.undetermined, 5);
+  assert.deepEqual(report.summary.plans, {
+    checked: 5,
+    unchanged: 0,
+    stale: 2,
+    restored: 0,
+    not_current: 2,
+    undetermined: 1,
+  });
 
   // An ambiguous current policy is attributed to the current side.
   const fromAmbiguous = previewPolicyChange({
@@ -423,7 +429,7 @@ test("aliases of one plan that the candidate splits are undetermined", () => {
     change: "undetermined",
     reason: "candidate_aliases_disagree",
   });
-  assert.equal(report.plans[0]?.status, "invalidated");
+  assert.equal(report.plans[0]?.status, "stale");
 });
 
 test("preview decisions agree with the kernel for every tool and plan", () => {
@@ -438,8 +444,12 @@ test("preview decisions agree with the kernel for every tool and plan", () => {
     }),
     { ...current, defaults: { ...current.defaults, network_read: "allow" } },
   ];
-  const plans = catalog.map((item) => plan(current, item.toolRef));
+  const before = new ReproGateKernel(catalog, current);
   for (const candidate of candidates) {
+    // Plans made under each side, so rollbacks are covered too.
+    const plans = [current, candidate].flatMap((policy) =>
+      catalog.map((item) => plan(policy, item.toolRef)),
+    );
     const report = preview(candidate, [
       ...catalog.map((item) => ({
         id: `t-${item.toolName}`,
@@ -450,24 +460,110 @@ test("preview decisions agree with the kernel for every tool and plan", () => {
         envelope: item.envelope,
       })),
     ]);
-    const live = new ReproGateKernel(catalog, candidate);
+    const after = new ReproGateKernel(catalog, candidate);
     for (const [index, item] of catalog.entries()) {
-      const fresh = evaluatePolicy(candidate, item.toolRef, item.effects);
-      assert.equal(report.decisions[index]?.candidate, fresh.decision);
-      const planned = plans[index];
-      assert.ok(planned);
-      const planEntry = report.plans[index];
-      // Invalidated exactly when the live kernel no longer honours the plan.
+      const entry = report.decisions[index];
+      assert.ok(entry);
       assert.equal(
-        planEntry?.status === "invalidated",
-        live.currentDecision(planned.envelope) === undefined,
+        entry.candidate,
+        evaluatePolicy(candidate, item.toolRef, item.effects).decision,
+      );
+      assert.equal(
+        entry.current,
+        before.plan({ toolRef: item.toolRef, arguments: {} }).policy.decision,
+      );
+    }
+    for (const [index, planned] of plans.entries()) {
+      const honouredNow =
+        before.currentDecision(planned.envelope) !== undefined;
+      const honouredLater =
+        after.currentDecision(planned.envelope) !== undefined;
+      assert.equal(
+        report.plans[index]?.status,
+        honouredNow
+          ? honouredLater
+            ? "unchanged"
+            : "stale"
+          : honouredLater
+            ? "restored"
+            : "not_current",
       );
       assert.equal(
         report.decisions[catalog.length + index]?.candidate,
-        live.plan({ toolRef: item.toolRef, arguments: {} }).policy.decision,
+        after.plan({
+          toolRef: catalog[index % catalog.length]?.toolRef ?? "",
+          arguments: {},
+        }).policy.decision,
       );
     }
+    if (candidate !== current)
+      assert.equal(report.summary.plans.restored, catalog.length);
   }
+});
+
+test("rolling back a policy restores plans made under it", () => {
+  const next = withRules(current, {
+    id: "freeze",
+    priority: 50,
+    match: { toolRef: "code.write" },
+    decision: "deny",
+    reason: "Freeze",
+  });
+  // Planned before a freeze was deployed; the freeze is now being undone.
+  const write = plan(current, "code.write");
+  const report = previewPolicyChange({
+    catalog,
+    current: next,
+    candidate: current,
+    cases: {
+      previewVersion: 1,
+      cases: [{ id: "write-plan", envelope: write.envelope }],
+    },
+  });
+  assert.deepEqual(report.plans, [
+    {
+      id: "write-plan",
+      actionId: write.envelope.actionId,
+      status: "restored",
+      reason: "planned_under_other_policy",
+    },
+  ]);
+  assert.equal(report.decisions[0]?.change, "widened");
+});
+
+test("plans saved with repeated sensitivity labels are previewed", () => {
+  const labelled = catalog.map((item) =>
+    item.toolRef === "code.write"
+      ? { ...item, sensitivityLabels: ["internal", "internal"] }
+      : item,
+  );
+  const kernel = new ReproGateKernel(labelled, current);
+  const fresh = kernel.plan({ toolRef: "code.write", arguments: {} });
+  // New plans carry unique labels, as the envelope schema requires.
+  assert.deepEqual(fresh.envelope.input.sensitivityLabels, ["internal"]);
+  // A plan saved before that change repeats them and is still current.
+  const unsigned: Partial<typeof fresh.envelope> = {
+    ...fresh.envelope,
+    input: {
+      ...fresh.envelope.input,
+      sensitivityLabels: ["internal", "internal"],
+    },
+  };
+  delete unsigned.actionId;
+  const legacy = createActionEnvelope(
+    unsigned as Omit<typeof fresh.envelope, "actionId">,
+  );
+  assert.equal(kernel.currentDecision(legacy), "approval_required");
+  const report = previewPolicyChange({
+    catalog: labelled,
+    current,
+    candidate: current,
+    cases: {
+      previewVersion: 1,
+      cases: [{ id: "legacy", envelope: legacy }],
+    },
+  });
+  assert.equal(report.plans[0]?.status, "unchanged");
 });
 
 test("cases refuse raw arguments and reports carry none", () => {
@@ -693,7 +789,7 @@ test("the CLI previews offline and leaves the ledger untouched", (context) => {
       {
         id: "pending",
         actionId: pending.envelope.actionId,
-        status: "invalidated",
+        status: "stale",
       },
     ]);
     assert.doesNotMatch(result.stdout, new RegExp(SECRET, "u"));
@@ -795,7 +891,27 @@ test("the CLI never opens the database and refuses bad usage or another catalog"
     cases,
   ]);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /different catalog/u);
+  assert.equal(
+    result.stderr,
+    "The candidate config also changes catalog; the preview compares policies only\n",
+  );
+
+  // Mediation decides routes as much as policy does.
+  const otherRoutes = write("routes.json", {
+    ...config,
+    mediation: { effects: ["local_read"] },
+  });
+  const routes = runCli([
+    "preview",
+    "--config",
+    configPath,
+    "--candidate-config",
+    otherRoutes,
+    "--cases",
+    cases,
+  ]);
+  assert.equal(routes.status, 1);
+  assert.match(routes.stderr, /also changes mediation;/u);
 
   const duplicateKeys = join(config.databasePath, "..", "duplicate.json");
   writeFileSync(
@@ -813,6 +929,136 @@ test("the CLI never opens the database and refuses bad usage or another catalog"
   ]);
   assert.equal(duplicate.status, 1);
   assert.match(duplicate.stderr, /duplicate keys/u);
+});
+
+test("CLI diagnostics never echo input values or key names", (context) => {
+  const { directory, config, write } = cliFixture(context);
+  const configPath = write("runtime.json", config);
+  const policy = write("policy.json", current);
+  const cases = write("cases.json", {
+    previewVersion: 1,
+    cases: [{ id: "a", toolRef: "code.write" }],
+  });
+  const run = (configFile: string, casesFile: string, candidate = policy) =>
+    runCli([
+      "preview",
+      "--config",
+      configFile,
+      "--candidate-policy",
+      candidate,
+      "--cases",
+      casesFile,
+    ]);
+  const marker = "secret-marker-\nline-two";
+  const failures = [
+    // A caller's key name in the cases file.
+    run(
+      configPath,
+      write("bad-cases.json", {
+        previewVersion: 1,
+        cases: [{ id: "a", toolRef: "code.write", [marker]: 1 }],
+      }),
+    ),
+    // A config value and a caller's key in a config.
+    run(
+      write("bad-config.json", {
+        ...config,
+        databasePath: 7,
+        backends: { [marker]: { transport: "smoke-signal" } },
+      }),
+      cases,
+    ),
+    // A byte-order mark, which serve's JSON parser also refuses.
+    run(
+      configPath,
+      (() => {
+        const path = join(directory, "bom.json");
+        writeFileSync(
+          path,
+          `\uFEFF${JSON.stringify({ previewVersion: 1, cases: [{ id: "a", toolRef: "code.write" }] })}`,
+        );
+        return path;
+      })(),
+    ),
+    // A rule id too long to report.
+    run(
+      configPath,
+      cases,
+      write(
+        "long-rule.json",
+        withRules(current, {
+          id: "r".repeat(257),
+          priority: 1,
+          match: { toolRef: "code.write" },
+          decision: "deny",
+          reason: "x",
+        }),
+      ),
+    ),
+  ];
+  for (const failure of failures) {
+    assert.equal(failure.status, 1, failure.stderr);
+    assert.equal(failure.stdout, "");
+    assert.doesNotMatch(failure.stderr, /secret-marker|smoke-signal|rrrr/u);
+    assert.equal(failure.stderr.split("\n").length, 2, failure.stderr);
+  }
+  assert.match(failures[1]?.stderr ?? "", /databasePath: invalid_type/u);
+  assert.match(failures[3]?.stderr ?? "", /rule id longer than 256/u);
+});
+
+test("the CLI refuses an input over 1 MiB", (context) => {
+  const { directory, config, write } = cliFixture(context);
+  const oversized = join(directory, "cases.json");
+  const document = JSON.stringify({
+    previewVersion: 1,
+    cases: [{ id: "a", toolRef: "code.write" }],
+  });
+  writeFileSync(oversized, document.padEnd(1024 * 1024 + 1, " "));
+  const result = runCli([
+    "preview",
+    "--config",
+    write("runtime.json", config),
+    "--candidate-policy",
+    write("policy.json", current),
+    "--cases",
+    oversized,
+  ]);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "Cases file exceeds the 1 MiB limit\n");
+});
+
+test("the CLI refuses a FIFO instead of waiting for a writer", (context) => {
+  if (process.platform === "win32") {
+    context.skip("No FIFOs at a plain path on Windows");
+    return;
+  }
+  const { directory, config, write } = cliFixture(context);
+  const fifo = join(directory, "cases.fifo");
+  const made = spawnSync("mkfifo", [fifo]);
+  if (made.status !== 0) {
+    context.skip("mkfifo is unavailable");
+    return;
+  }
+  // In a child with a deadline: a blocking open would hang, not fail.
+  const cli = fileURLToPath(new URL("../src/cli.js", import.meta.url));
+  const result = spawnSync(
+    process.execPath,
+    [
+      cli,
+      "policy",
+      "preview",
+      "--config",
+      write("runtime.json", config),
+      "--candidate-policy",
+      write("policy.json", current),
+      "--cases",
+      fifo,
+    ],
+    { encoding: "utf8", input: "", timeout: 10_000 },
+  );
+  assert.equal(result.signal, null, "the preview waited on the FIFO");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Cases file must be a regular file/u);
 });
 
 test("reprogate policy preview is wired into the main CLI", () => {

@@ -127,11 +127,11 @@ node dist/src/cli.js policy preview \
   --cases /absolute/path/cases.json
 ```
 
-`--candidate-policy <absolute-path>` takes a bare policy object instead of a whole config. A candidate config must have the same catalog, in any order: a catalog change moves decisions for reasons the preview does not attribute.
+`--candidate-policy <absolute-path>` takes a bare policy object instead of a whole config. A candidate config may differ from the current one only in `policy`, with the catalog in any order. The catalog, `mediation` and the other sections also decide what runs, and the preview attributes changes to the policy alone, so a candidate that changes them is refused and the refusal names the sections.
 
-The preview reads those three files and writes a JSON report to stdout. It reads only the catalog and policy from each config. It never opens the database, starts a backend, checks a backend file or needs a secret, so it runs in CI where none of them exist. It plans, approves and executes nothing. Exit status is 0 with a report, 1 on an error, and 2 on a usage error.
+The preview reads those three files and writes a JSON report to stdout. From each config it checks the document's shape but none of the files or relationships that `serve` checks. It never opens the database, starts a backend or needs a secret, so it runs in CI where none of them exist. It plans, approves and executes nothing. Every input must be a regular file of at most 1 MiB, in UTF-8 without a byte-order mark or duplicate JSON keys. That is stricter than `serve`, which takes the last of duplicate keys. Exit status is 0 with a report, 1 on an error, and 2 on a usage error.
 
-The cases file follows [`schemas/policy-preview-cases.schema.json`](../schemas/policy-preview-cases.schema.json) (at most 1,000 cases, unique ids, no duplicate JSON keys):
+The cases file follows [`schemas/policy-preview-cases.schema.json`](../schemas/policy-preview-cases.schema.json) (at most 1,000 cases with unique ids). The preview also accepts envelopes saved before planning removed repeated sensitivity labels, and ignores their timestamps.
 
 ```json
 {
@@ -146,25 +146,36 @@ The cases file follows [`schemas/policy-preview-cases.schema.json`](../schemas/p
 }
 ```
 
-A case names a catalog tool, or carries the complete envelope of a persisted plan (abbreviated above), for example the `envelope` that `action.inspect` returns. Policy decides by tool and effect, never by arguments, and an envelope holds only a digest of its arguments. A case with an `arguments` member, or any other unknown member, is refused. Error messages name paths and keys, never values. The report carries no arguments, principal or approval.
+A case names a catalog tool, or carries the complete envelope of a persisted plan (abbreviated above), for example the `envelope` that `action.inspect` returns. Policy decides by tool and effect, never by arguments, and an envelope holds only a digest of its arguments. A case with an `arguments` member, or any other unknown member, is refused. Error messages give paths and Zod issue codes. They never include an input value or a key name you chose, but a filesystem error names the path you passed. The report carries no arguments, principal or approval. It repeats case ids, tool refs and rule ids, so keep secrets out of those. Rule ids longer than 256 characters are refused, which bounds the report's size.
 
 The report keeps two questions apart:
 
-- `decisions`, one per case: the decision under each policy and the change, `same`, `widened` (less strict) or `narrowed` (more strict). Tool cases also list each effect's decision and the rule that made it. `summary.decisions.newDenials` counts cases that become `deny`.
-- `plans`, one per envelope case: whether the plan is `unchanged` or `invalidated`. A plan binds the digest of the whole policy. Any change to the policy, even a rule for another tool, invalidates every current plan and every approval, held approval or Git approval bound to one. The decision can stay `same` while the plan is invalidated. A reformatted policy with the same canonical digest invalidates nothing.
+- `decisions`, one per case: the tool's decision under each policy and the change, `same`, `widened` (less strict) or `narrowed` (more strict). Tool cases also list each effect's decision and the rule that made it. `summary.decisions.newDenials` counts cases that become `deny`. A tool case says nothing about whether the tool can be planned. For example, a tool whose input schema is `false` still gets a decision.
+- `plans`, one per envelope case: whether host mediation would honour the plan under each policy. Mediation (`action.run`, `action.call` and held approvals) accepts a plan only under the exact policy digest it bound, with one decision for every catalog alias of its tool.
 
-A case the preview cannot decide is `undetermined`, with a `reason`:
+| Status         | Current policy | Candidate policy                                                         |
+| -------------- | -------------- | ------------------------------------------------------------------------ |
+| `unchanged`    | honoured       | honoured                                                                 |
+| `stale`        | honoured       | refused                                                                  |
+| `restored`     | refused        | honoured, for example when the candidate rolls back to the plan's policy |
+| `not_current`  | refused        | refused                                                                  |
+| `undetermined` | —              | — (the envelope's `actionId` does not match its contents)                |
 
-| Reason                                                   | Meaning                                                                                                   |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `unknown_tool`                                           | The catalog has no such `toolRef`.                                                                        |
-| `envelope_digest_mismatch`                               | The envelope's `actionId` does not match its contents.                                                    |
-| `plan_tool_not_in_catalog`                               | No catalog tool still matches the plan's tool, schema and authority.                                      |
-| `planned_under_other_policy`                             | The plan bound a policy other than the current one, so it is already stale.                               |
-| `current_policy_ambiguous`, `candidate_policy_ambiguous` | Rules of equal priority disagree for this tool. That policy would refuse to plan it.                      |
-| `current_aliases_disagree`, `candidate_aliases_disagree` | Catalog aliases of the plan's tool get different decisions, so the gateway would treat the plan as stale. |
+Any change to the policy digest, even a rule for another tool, makes every current plan `stale` while its decision can stay `same`. A reformatted policy with the same canonical digest changes nothing. `restored` and `not_current` carry the reason the current policy refuses the plan.
 
-A plan whose candidate decision is undetermined can still be reported `invalidated`. The preview ignores plan expiry. No command yet exports pending plans from the database, so keep envelopes when you plan or inspect.
+The plan status describes host mediation only. Two other paths do not recheck the live policy. A capability that `approve` already issued still runs its plan through `action.execute`, and `approve` still issues one for a stale plan from its saved decision. Revoke or let those expire. Git approvals are checked against `currentPolicy` in the Git review configuration, not the runtime policy, so preview that policy separately.
+
+A decision the preview cannot make is `undetermined`, with a `reason`:
+
+| Reason                                                   | Meaning                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `unknown_tool`                                           | The catalog has no such `toolRef`.                                                         |
+| `envelope_digest_mismatch`                               | The envelope's `actionId` does not match its contents.                                     |
+| `plan_tool_not_in_catalog`                               | No catalog tool still matches the plan's tool, schema and authority.                       |
+| `current_policy_ambiguous`, `candidate_policy_ambiguous` | Rules of equal priority disagree for this tool. That policy would refuse to plan it.       |
+| `current_aliases_disagree`, `candidate_aliases_disagree` | Catalog aliases of the plan's tool get different decisions, so mediation refuses the plan. |
+
+A plan's reason can also be `planned_under_other_policy`. The preview ignores plan expiry. No command yet exports pending plans from the database, so keep envelopes when you plan or inspect.
 
 ## Host-mediated execution
 

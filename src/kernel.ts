@@ -49,17 +49,18 @@ export class InMemoryPlanStore implements PlanStore {
 /**
  * Catalog tools whose identity, schema and authority still match what the
  * envelope bound. V1 envelopes omit the catalog alias, so several aliases
- * of one backend tool can match.
+ * of one backend tool can match. Lazy, in catalog order, so a caller that
+ * stops early never examines later tools.
  */
-export function toolsBoundBy(
+export function* toolsBoundBy(
   catalog: Iterable<CatalogTool>,
   envelope: ActionEnvelopeV1,
-): CatalogTool[] {
+): Generator<CatalogTool, void, undefined> {
   const sameSet = (listed: string[] | undefined, bound: string[]) =>
     JSON.stringify([...new Set(listed ?? [])].sort()) ===
     JSON.stringify([...new Set(bound)].sort());
-  return [...catalog].filter(
-    (tool) =>
+  for (const tool of catalog)
+    if (
       tool.serverRef === envelope.tool.serverRef &&
       tool.toolName === envelope.tool.toolName &&
       tool.artifactDigest === envelope.tool.artifactDigest &&
@@ -72,8 +73,9 @@ export function toolsBoundBy(
         envelope.authority.networkDestinations,
       ) &&
       sameSet(tool.secretHandles, envelope.authority.secretHandles) &&
-      sameSet(tool.sensitivityLabels, envelope.input.sensitivityLabels),
-  );
+      sameSet(tool.sensitivityLabels, envelope.input.sensitivityLabels)
+    )
+      yield tool;
 }
 
 export class ReproGateKernel {
@@ -188,7 +190,9 @@ export class ReproGateKernel {
       },
       input: {
         argumentsDigest: digestCanonical(input.arguments),
-        sensitivityLabels: [...(tool.sensitivityLabels ?? [])].sort(),
+        // Unique, as the envelope schema requires. Bindings compare sets,
+        // so plans saved with repeated labels stay current.
+        sensitivityLabels: [...new Set(tool.sensitivityLabels ?? [])].sort(),
       },
       authority: {
         policyDigest: policy.policyDigest,

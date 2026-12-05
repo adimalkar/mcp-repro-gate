@@ -1,14 +1,9 @@
-import {
-  closeSync,
-  fstatSync,
-  lstatSync,
-  openSync,
-  readFileSync,
-} from "node:fs";
+import { lstatSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 
 import * as z from "zod/v4";
 
+import { readBoundedRegularFile } from "./bounded-file.js";
 import { digestCanonical } from "./digest.js";
 import { StdioMcpConnector, type StdioBackendConfig } from "./downstream.js";
 import { SqliteExecutionStore } from "./execution-store.js";
@@ -103,7 +98,7 @@ const backendSchema = z
   })
   .strict();
 
-const runtimeConfigSchema = z
+export const runtimeConfigSchema = z
   .object({
     configVersion: z.literal(1),
     databasePath: z.string().min(1),
@@ -223,19 +218,11 @@ function requiredSecret(source: NodeJS.ProcessEnv, name: string): string {
 
 function readRuntimeConfigJson(path: string): unknown {
   assertAbsolute(path, "Runtime config path");
-  const descriptor = openSync(path, "r");
-  let contents: string;
-  try {
-    if (!fstatSync(descriptor).isFile()) {
-      throw new Error("Runtime config must be a regular file");
-    }
-    contents = readFileSync(descriptor, "utf8");
-  } finally {
-    closeSync(descriptor);
-  }
-  if (Buffer.byteLength(contents) > 1024 * 1024) {
-    throw new Error("Runtime config exceeds the 1 MiB limit");
-  }
+  const contents = readBoundedRegularFile(
+    path,
+    "Runtime config",
+    1024 * 1024,
+  ).toString("utf8");
 
   try {
     return JSON.parse(contents);
@@ -248,29 +235,6 @@ export function loadRuntimeConfig(path: string): RuntimeConfigV1 {
   const config = runtimeConfigSchema.parse(readRuntimeConfigJson(path));
   validateRuntimeConfig(config);
   return config;
-}
-
-/**
- * The catalog and policy of a runtime config, read the way `serve` reads
- * them but without checking or opening any file the config names. For
- * offline tools such as the policy preview, which run where the backends
- * and the database may not exist.
- */
-export function readRuntimeConfigPolicy(path: string): {
-  catalog: CatalogTool[];
-  policy: PolicyV1;
-} {
-  const config = runtimeConfigSchema.parse(readRuntimeConfigJson(path));
-  const toolRefs = new Set<string>();
-  for (const tool of config.catalog) {
-    if (toolRefs.has(tool.toolRef))
-      throw new Error(`Duplicate catalog toolRef: ${tool.toolRef}`);
-    toolRefs.add(tool.toolRef);
-  }
-  return {
-    catalog: config.catalog as CatalogTool[],
-    policy: config.policy as PolicyV1,
-  };
 }
 
 export function validateRuntimeConfig(config: RuntimeConfigV1): void {

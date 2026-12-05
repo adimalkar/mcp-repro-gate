@@ -14,6 +14,9 @@ import type {
   PolicyV1,
 } from "./types.js";
 
+/** Longest rule id the preview reports, which bounds the report's size. */
+const MAX_RULE_ID_LENGTH = 256;
+
 /** Most cases one preview accepts. */
 export const MAX_POLICY_PREVIEW_CASES = 1000;
 
@@ -30,7 +33,8 @@ const effectSchema = z.enum([
 const uniqueStrings = z
   .array(z.string())
   .refine((items) => new Set(items).size === items.length, "Items repeat");
-const timestamp = z.iso.datetime({ offset: true });
+// The preview ignores expiry; the actionId check covers these fields.
+const timestamp = z.string().min(1);
 
 // Mirrors schemas/action-envelope.schema.json. An envelope carries digests
 // of the arguments, never the arguments themselves.
@@ -59,7 +63,8 @@ const envelopeSchema = z
     input: z
       .object({
         argumentsDigest: digestSchema,
-        sensitivityLabels: uniqueStrings,
+        // Plans saved before the kernel removed repeated labels carry them.
+        sensitivityLabels: z.array(z.string()),
       })
       .strict(),
     authority: z
@@ -143,10 +148,21 @@ export interface PolicyPreviewDecision {
   reason?: PolicyPreviewReason;
 }
 
+/**
+ * Whether the gateway's binding check (`ReproGateKernel.currentDecision`,
+ * which host-mediated runs and held approvals use) accepts the plan under
+ * each policy. `stale`: accepted now, refused under the candidate.
+ * `restored`: refused now, accepted again under the candidate.
+ * `not_current`: refused under both.
+ */
+export type PlanStatus =
+  "unchanged" | "stale" | "restored" | "not_current" | "undetermined";
+
 export interface PolicyPreviewPlan {
   id: string;
   actionId: Digest;
-  status: "unchanged" | "invalidated" | "undetermined";
+  status: PlanStatus;
+  /** Why the plan is refused now, for `not_current` and `restored`. */
   reason?: PolicyPreviewReason;
 }
 
@@ -156,16 +172,11 @@ export interface PolicyPreviewReport {
   summary: {
     cases: number;
     decisions: Record<DecisionChange, number> & { newDenials: number };
-    plans: {
-      checked: number;
-      unchanged: number;
-      invalidated: number;
-      undetermined: number;
-    };
+    plans: Record<PlanStatus, number> & { checked: number };
   };
   /** One entry per case: the decision under each policy. */
   decisions: PolicyPreviewDecision[];
-  /** One entry per plan case: whether the candidate invalidates the plan. */
+  /** One entry per plan case: whether the gateway would still honour it. */
   plans: PolicyPreviewPlan[];
 }
 
@@ -184,15 +195,30 @@ const severity: Record<Decision, number> = {
   deny: 2,
 };
 
-function issuesText(error: z.ZodError, prefix: (string | number)[] = []) {
-  // Paths, codes and key names only: never an input value.
+/** A Zod error as paths and codes, safe to print for untrusted input. */
+export function issuesText(
+  error: z.ZodError,
+  prefix: (string | number)[] = [],
+): string {
+  // Paths and codes only: never an input value or a caller's key name.
+  // Paths are cut at the first segment the caller named, for the same reason.
   return error.issues
     .slice(0, 5)
     .map((issue) => {
-      const path = [...prefix, ...issue.path].join(".") || "(root)";
-      return issue.code === "unrecognized_keys"
-        ? `${path}: unrecognized keys ${issue.keys.join(", ")}`
-        : `${path}: ${issue.code}`;
+      const path: string[] = [];
+      for (const segment of [...prefix, ...issue.path]) {
+        if (typeof segment === "number") path.push(String(segment));
+        else if (
+          typeof segment === "string" &&
+          /^[A-Za-z][A-Za-z0-9_]{0,63}$/u.test(segment)
+        )
+          path.push(segment);
+        else {
+          path.push("…");
+          break;
+        }
+      }
+      return `${path.join(".") || "(root)"}: ${issue.code}`;
     })
     .join("; ");
 }
@@ -343,7 +369,7 @@ function previewPlan(
 ): { decision: PolicyPreviewDecision; plan: PolicyPreviewPlan } {
   const envelope = item.envelope as ActionEnvelopeV1;
   const planOf = (
-    status: PolicyPreviewPlan["status"],
+    status: PlanStatus,
     reason?: PolicyPreviewReason,
   ): PolicyPreviewPlan => ({
     id: item.id,
@@ -351,63 +377,73 @@ function previewPlan(
     status,
     ...(reason === undefined ? {} : { reason }),
   });
-  const refuse = (reason: PolicyPreviewReason, toolRefs: string[] = []) => ({
-    decision: undetermined(item.id, toolRefs, reason),
-    plan: planOf("undetermined", reason),
-  });
 
   if (!verifyActionEnvelope(envelope))
-    return refuse("envelope_digest_mismatch");
-  const tools = toolsBoundBy(catalog, envelope).sort((left, right) =>
+    return {
+      decision: undetermined(item.id, [], "envelope_digest_mismatch"),
+      plan: planOf("undetermined", "envelope_digest_mismatch"),
+    };
+  const tools = [...toolsBoundBy(catalog, envelope)].sort((left, right) =>
     left.toolRef.localeCompare(right.toolRef),
   );
   const toolRefs = tools.map((tool) => tool.toolRef);
-  if (tools.length === 0) return refuse("plan_tool_not_in_catalog");
-  if (envelope.authority.policyDigest !== digests.current)
-    return refuse("planned_under_other_policy", toolRefs);
+  if (tools.length === 0)
+    return {
+      decision: undetermined(item.id, [], "plan_tool_not_in_catalog"),
+      plan: planOf("not_current", "plan_tool_not_in_catalog"),
+    };
 
+  // The tool's decision under each policy, whatever policy the plan bound.
   const before = combined(current, tools);
-  if (before === "ambiguous")
-    return refuse("current_policy_ambiguous", toolRefs);
-  if (before === "disagree")
-    return refuse("current_aliases_disagree", toolRefs);
-
-  // The plan is current. Any change to the policy digest invalidates it,
-  // and every approval bound to it, whatever the candidate decides.
-  const plan = planOf(
-    digests.candidate === digests.current ? "unchanged" : "invalidated",
-  );
   const after = combined(candidate, tools);
-  if (after === "ambiguous")
-    return {
-      decision: undetermined(
-        item.id,
-        toolRefs,
-        "candidate_policy_ambiguous",
-        before,
-      ),
-      plan,
-    };
-  if (after === "disagree")
-    return {
-      decision: undetermined(
-        item.id,
-        toolRefs,
-        "candidate_aliases_disagree",
-        before,
-      ),
-      plan,
-    };
-  return {
-    decision: {
-      id: item.id,
-      toolRefs,
-      current: before,
-      candidate: after,
-      change: change(before, after),
-    },
-    plan,
-  };
+  const side = (
+    result: Decision | "ambiguous" | "disagree",
+    which: "current" | "candidate",
+  ): PolicyPreviewReason | undefined =>
+    result === "ambiguous"
+      ? `${which}_policy_ambiguous`
+      : result === "disagree"
+        ? `${which}_aliases_disagree`
+        : undefined;
+  const beforeProblem = side(before, "current");
+  const afterProblem = side(after, "candidate");
+  const asDecision = (result: Decision | "ambiguous" | "disagree") =>
+    result === "ambiguous" || result === "disagree" ? null : result;
+  const beforeDecision = asDecision(before);
+  const afterDecision = asDecision(after);
+  const decision: PolicyPreviewDecision =
+    beforeDecision !== null && afterDecision !== null
+      ? {
+          id: item.id,
+          toolRefs,
+          current: beforeDecision,
+          candidate: afterDecision,
+          change: change(beforeDecision, afterDecision),
+        }
+      : undetermined(
+          item.id,
+          toolRefs,
+          beforeProblem ?? afterProblem ?? "current_policy_ambiguous",
+          beforeDecision,
+          afterDecision,
+        );
+
+  // A plan binds the digest of the whole policy. The gateway honours it
+  // only under that exact policy, with one decision for its aliases.
+  const bound = envelope.authority.policyDigest;
+  const refusedNow =
+    bound !== digests.current ? "planned_under_other_policy" : beforeProblem;
+  const refusedLater =
+    bound !== digests.candidate ? "planned_under_other_policy" : afterProblem;
+  const status: PlanStatus =
+    refusedNow === undefined
+      ? refusedLater === undefined
+        ? "unchanged"
+        : "stale"
+      : refusedLater === undefined
+        ? "restored"
+        : "not_current";
+  return { decision, plan: planOf(status, refusedNow) };
 }
 
 /**
@@ -440,6 +476,14 @@ export function previewPolicyChange(
     input.candidate,
     "Candidate policy",
   ) as PolicyV1;
+  for (const [label, policy] of [
+    ["Current policy", current],
+    ["Candidate policy", candidate],
+  ] as const)
+    if (policy.rules.some((rule) => rule.id.length > MAX_RULE_ID_LENGTH))
+      throw new Error(
+        `${label} has a rule id longer than ${String(MAX_RULE_ID_LENGTH)} characters, which the preview does not report`,
+      );
   const cases = parsePolicyPreviewCases(input.cases);
   const digests = {
     current: digestCanonical(current),
@@ -491,7 +535,9 @@ export function previewPolicyChange(
       plans: {
         checked: plans.length,
         unchanged: count(plans, (item) => item.status === "unchanged"),
-        invalidated: count(plans, (item) => item.status === "invalidated"),
+        stale: count(plans, (item) => item.status === "stale"),
+        restored: count(plans, (item) => item.status === "restored"),
+        not_current: count(plans, (item) => item.status === "not_current"),
         undetermined: count(plans, (item) => item.status === "undetermined"),
       },
     },
