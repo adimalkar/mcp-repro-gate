@@ -25,6 +25,7 @@ import {
   actionRunStrikesOutputSchema,
 } from "../src/facade.js";
 import { sha256File } from "../src/file-digest.js";
+import { createHeldApproval } from "../src/held-approval.js";
 import {
   HostMediator,
   MediationError,
@@ -1317,11 +1318,12 @@ test("action.call plans and runs a configured read in one call", async (context)
     (entry) => entry.name === "action.call",
   );
   assert.ok(tool);
+  // Each call stores a plan and a receipt, so it is not read-only.
   const { readOnlyHint, destructiveHint, openWorldHint } =
     tool.annotations ?? {};
   assert.deepEqual(
     [readOnlyHint, destructiveHint, openWorldHint],
-    [true, false, false],
+    [false, false, false],
   );
   const toolRefSchema: unknown = Reflect.get(
     tool.inputSchema.properties ?? {},
@@ -1507,4 +1509,46 @@ test("action.call tools must be catalog tools with only mediated effects", async
     JSON.stringify(search?.outputSchema).includes("inputSchema"),
     false,
   );
+});
+
+test("action.call never takes a held approval that appears after planning", async (context) => {
+  const { runtime, call } = await configuredRuntime(context, {
+    effects: ["local_read"],
+    heldApprovals: true,
+    oneCall: ["configured.echo"],
+  });
+  const { mediator } = runtime;
+  assert.ok(mediator);
+  // An operator holds the new plan between action.call's plan and run.
+  const run = mediator.run.bind(mediator);
+  let held: string | undefined;
+  mediator.run = (input) => {
+    const plan = runtime.store.get(input.actionId);
+    assert.ok(plan);
+    const approval = createHeldApproval(plan, capabilitySecret);
+    runtime.store.holdApproval(approval);
+    held = approval.approvalId;
+    return run(input);
+  };
+  const result = await call("action.call", {
+    toolRef: "configured.echo",
+    arguments: { text: "race" },
+  });
+  mediator.run = run;
+  assert.equal(result.isError, undefined, JSON.stringify(result.content));
+  const summary = actionCallOutputSchema.parse(result.structuredContent);
+  assert.ok(held);
+  assert.ok(
+    runtime.store
+      .getExecution(summary.executionId)
+      ?.capabilityId.startsWith("host-mediated:"),
+  );
+  assert.equal(runtime.store.hasCapabilityUse(`host-held:${held}`), false);
+  // The held approval is still the operator's to use through action.run.
+  const later = await call("action.run", {
+    actionId: summary.actionId,
+    arguments: { text: "race" },
+  });
+  assert.equal(later.isError, undefined, JSON.stringify(later.content));
+  assert.equal(runtime.store.hasCapabilityUse(`host-held:${held}`), true);
 });

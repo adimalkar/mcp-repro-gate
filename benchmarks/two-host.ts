@@ -248,7 +248,9 @@ export function measure(
   // records it, so a format slip is counted apart from a wrong answer.
   const fence =
     typeof result.answer === "string"
-      ? /^```(?:json)?\n((?:(?!```)[\s\S])*)\n```$/u.exec(result.answer.trim())
+      ? /^```[ \t]*(?:json)?[ \t]*\r?\n((?:(?!```)[\s\S])*)\r?\n[ \t]*```$/u.exec(
+          result.answer.trim(),
+        )
       : null;
   if (typeof result.answer === "string") {
     try {
@@ -320,9 +322,10 @@ export function measure(
 }
 
 /**
- * Each block runs every surface once for one task and host. Successive
- * blocks rotate the order, so each surface takes each position equally
- * often across a balanced matrix.
+ * Each block runs every surface once for one task and host. Each host's
+ * successive blocks rotate the order, so when tasks × repetitions is a
+ * multiple of the surface count, every surface takes every position
+ * equally often within each host.
  */
 export function trialSchedule(
   count: number,
@@ -332,14 +335,14 @@ export function trialSchedule(
   repetitions = 1,
 ) {
   const trials: Trial[] = [];
-  let block = 0;
+  const blocks = { codex: 0, claude: 0 };
   for (let repetition = 1; repetition <= repetitions; repetition++)
     for (const task of tasks.slice(0, count))
       for (const [host, model] of [
         ["codex", codexModel],
         ["claude", claudeModel],
       ] as const) {
-        const shift = block++ % surfaces.length;
+        const shift = blocks[host]++ % surfaces.length;
         for (const surface of [
           ...surfaces.slice(shift),
           ...surfaces.slice(0, shift),

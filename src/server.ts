@@ -89,11 +89,13 @@ async function mediatedRun(
   toolArguments: Record<string, unknown>,
   detail: "compact" | "full",
   extra: { actionId?: string },
+  mediatedOnly = false,
 ) {
   try {
     const run = await mediator.run({
       actionId,
       arguments: toolArguments,
+      mediatedOnly,
     });
     const summary = {
       detail,
@@ -394,13 +396,18 @@ export function createReproGateServer(
             gate === undefined
               ? actionCallOutputSchema
               : actionCallStrikesOutputSchema,
-          // Only configured tools whose every effect is a mediated read run
-          // here. ReproGate records the plan and receipt in its own ledger.
+          // Only listed tools whose every effect is a mediated read run
+          // here, but each call stores a plan and a receipt in ReproGate's
+          // own ledger, as action.plan and action.run do: not read-only.
           annotations: {
-            readOnlyHint: true,
+            readOnlyHint: false,
             destructiveHint: false,
             idempotentHint: false,
-            openWorldHint: mediator.mediatesNetwork,
+            openWorldHint: [firstOneCall, ...otherOneCalls].some(
+              (toolRef) =>
+                kernel.describe(toolRef)?.effects.includes("network_read") ===
+                true,
+            ),
           },
         },
         async ({ toolRef, arguments: toolArguments, detail }) => {
@@ -423,9 +430,14 @@ export function createReproGateServer(
               decision: plan.policy.decision,
               nextStep: nextStep(plan),
             });
-          return mediatedRun(mediator, actionId, toolArguments, detail, {
+          return mediatedRun(
+            mediator,
             actionId,
-          });
+            toolArguments,
+            detail,
+            { actionId },
+            true,
+          );
         },
       );
   }

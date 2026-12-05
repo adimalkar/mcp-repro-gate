@@ -173,6 +173,21 @@ function main() {
       pending.delete(message.id);
       const result = object(message.result);
       const payload = object(result.structuredContent);
+      // action.call reports the plan it made, even when the run fails, so a
+      // later action.run of that plan is still attributed.
+      if (request.tool === "action.call" && request.graphTool) {
+        let actionId = payload.actionId;
+        if (actionId === undefined && Array.isArray(result.content))
+          try {
+            actionId = object(
+              JSON.parse(String(object(result.content[0]).text)),
+            ).actionId;
+          } catch {
+            // No plan was made.
+          }
+        if (typeof actionId === "string")
+          plans.set(actionId, request.graphTool);
+      }
       if (
         request.tool === "action.plan" &&
         !("error" in message) &&
