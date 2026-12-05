@@ -23,10 +23,17 @@ import {
 import {
   exportGitPromotionEvidence,
   verifyGitPromotionEvidence,
+  type GitPromotionEvidenceOptions,
   type GitPromotionEvidenceReport,
+  type GitPromotionExpectedRelease,
 } from "../src/git-promotion-evidence.js";
 import { runGitReviewCli } from "../src/git-review-cli.js";
-import { fixture, git, reserve } from "./helpers/git-promotion-journal.js";
+import {
+  fixture,
+  git,
+  observingPlans,
+  reserve,
+} from "./helpers/git-promotion-journal.js";
 
 // Keep cases sequential within this file; Node isolates each suite.
 
@@ -143,7 +150,7 @@ function exportBundle(s: Setup, attemptId: string): Json {
 function verify(
   s: Setup,
   bundle: unknown,
-  options: { repositoryPath?: string; patch?: Uint8Array } = {},
+  options: GitPromotionEvidenceOptions = {},
   trust: unknown = s.trust,
 ): GitPromotionEvidenceReport {
   return verifyGitPromotionEvidence(
@@ -623,6 +630,14 @@ test("a failed attempt verifies as not promoted; nothing in flight exports", (t)
   assert.equal(report.result, "not_promoted", JSON.stringify(report));
   assert.equal(report.outcome, "failed");
   assert.ok(report.checks.every((check) => check.ok));
+  // Even the release it names is not a promotion.
+  assert.equal(
+    verify(s, bundle, {
+      repositoryPath: s.f.root,
+      expected: expectedRelease(bundle),
+    }).result,
+    "not_promoted",
+  );
 });
 
 test("export needs its own key, distinct from every operator key", (t) => {
@@ -985,4 +1000,235 @@ test("encodings, keys and manifest shapes are strict", (t) => {
   ]);
   assert.equal(usage.code, 2);
   assert.match(usage.stderr, /Missing required option --patch/u);
+});
+
+function expectedRelease(bundle: Json): GitPromotionExpectedRelease {
+  const manifest = bundle.manifest as Json;
+  const prepared = (manifest.attempt as Json).prepared as Json;
+  return {
+    repositoryId: manifest.repositoryId as string,
+    destinationRef: manifest.destinationRef as string,
+    candidateCommitOid: prepared.candidateCommitOid as string,
+  };
+}
+
+function failure(report: GitPromotionEvidenceReport): string {
+  failedAt(report);
+  return report.checks.find((check) => !check.ok)?.detail ?? "";
+}
+
+test("an expected release is checked against each bundle and needs its objects", (t) => {
+  // Two real promotions, verified from one clone that has both candidates.
+  const first = setup(t);
+  const second = setup(t);
+  const one = exportBundle(first, promote(first));
+  const two = exportBundle(second, promote(second));
+  const clone = join(first.f.scratch, "release-clone");
+  execFileSync("git", [
+    "clone",
+    "--quiet",
+    "--no-checkout",
+    first.f.root,
+    clone,
+  ]);
+  git(
+    clone,
+    "fetch",
+    "--quiet",
+    second.f.root,
+    "+refs/heads/target:refs/remotes/second/target",
+  );
+  const expectOne = expectedRelease(one);
+  const expectTwo = expectedRelease(two);
+  assert.notEqual(expectOne.candidateCommitOid, expectTwo.candidateCommitOid);
+
+  // Each fixture has its own host and operator keys, so its own trust.
+  for (const [setupOf, bundle, expected] of [
+    [first, one, expectOne],
+    [second, two, expectTwo],
+  ] as const) {
+    const report = verify(setupOf, bundle, { repositoryPath: clone, expected });
+    assert.equal(report.result, "verified", JSON.stringify(report));
+    assert.deepEqual(report.checks.map((check) => check.check).slice(0, 3), [
+      "manifest_digest",
+      "host_signature",
+      "expected_release",
+    ]);
+  }
+  assert.equal(
+    failedAt(
+      verify(second, two, { repositoryPath: clone, expected: expectOne }),
+    ),
+    "expected_release",
+  );
+  // Both bundles are validly signed; each is the wrong release for the other.
+  assert.match(
+    failure(verify(first, one, { repositoryPath: clone, expected: expectTwo })),
+    /^candidateCommitOid is "[0-9a-f]+", expected "[0-9a-f]+"$/u,
+  );
+  assert.match(
+    failure(
+      verify(first, one, {
+        repositoryPath: clone,
+        expected: { ...expectOne, repositoryId: "example/other" },
+      }),
+    ),
+    /^repositoryId is "example\/repository", expected "example\/other"$/u,
+  );
+  assert.match(
+    failure(
+      verify(first, one, {
+        repositoryPath: clone,
+        expected: { ...expectOne, destinationRef: "refs/heads/release" },
+      }),
+    ),
+    /^destinationRef is "refs\/heads\/target", expected "refs\/heads\/release"$/u,
+  );
+  // Every mismatch is reported, not only the first.
+  assert.equal(
+    failure(
+      verify(first, one, {
+        expected: {
+          repositoryId: "example/other",
+          destinationRef: expectOne.destinationRef,
+          candidateCommitOid: expectTwo.candidateCommitOid,
+        },
+      }),
+    ).split("; ").length,
+    3,
+  );
+  for (const expected of [
+    {
+      ...expectOne,
+      candidateCommitOid: expectOne.candidateCommitOid.slice(0, 12),
+    },
+    {
+      ...expectOne,
+      candidateCommitOid: expectOne.candidateCommitOid.toUpperCase(),
+    },
+    { ...expectOne, destinationRef: "target" },
+    { ...expectOne, repositoryId: "" },
+    { ...expectOne, repositoryId: undefined as unknown as string },
+  ])
+    assert.match(
+      failure(verify(first, one, { repositoryPath: clone, expected })),
+      /^expected release needs/u,
+    );
+  // An expectation cannot be met by an unchecked effect or missing objects.
+  assert.equal(
+    failure(verify(first, one, { expected: expectOne })),
+    "an expected release needs a repository to check objects",
+  );
+  const empty = join(first.f.scratch, "empty-clone");
+  git(first.f.scratch, "init", "--quiet", empty);
+  assert.equal(
+    failedAt(
+      verify(first, one, { repositoryPath: empty, expected: expectOne }),
+    ),
+    "candidate_commit",
+  );
+
+  const bundlePath = join(first.f.scratch, "bundle.json");
+  writeFileSync(bundlePath, JSON.stringify(one));
+  const run = (
+    repo: string | undefined,
+    expected: Partial<GitPromotionExpectedRelease>,
+  ) =>
+    cli([
+      "verify-evidence",
+      "--bundle",
+      bundlePath,
+      "--trust",
+      first.trustPath,
+      ...(repo === undefined ? [] : ["--repo", repo]),
+      ...(expected.repositoryId === undefined
+        ? []
+        : ["--expect-repository-id", expected.repositoryId]),
+      ...(expected.destinationRef === undefined
+        ? []
+        : ["--expect-ref", expected.destinationRef]),
+      ...(expected.candidateCommitOid === undefined
+        ? []
+        : ["--expect-commit", expected.candidateCommitOid]),
+    ]);
+  const ok = run(clone, expectOne);
+  assert.equal(ok.code, 0, ok.stderr);
+  assert.equal((JSON.parse(ok.stdout) as Json).result, "verified");
+  const wrong = run(clone, expectTwo);
+  assert.equal(wrong.code, 1);
+  assert.deepEqual(
+    JSON.parse(wrong.stdout),
+    verify(first, one, { repositoryPath: clone, expected: expectTwo }),
+  );
+  const partial = run(clone, {
+    candidateCommitOid: expectOne.candidateCommitOid,
+  });
+  assert.equal(partial.code, 2);
+  assert.match(partial.stderr, /go together/u);
+  const noRepo = run(undefined, expectOne);
+  assert.equal(noRepo.code, 2);
+  assert.match(noRepo.stderr, /also need --repo/u);
+});
+
+test("an indeterminate promotion never satisfies an expected release", (t) => {
+  const s = setup(t);
+  reserve(s.f);
+  const moved = git(
+    s.f.root,
+    "commit-tree",
+    "-p",
+    "HEAD",
+    "-m",
+    "other",
+    "HEAD^{tree}",
+  )
+    .toString()
+    .trim();
+  const result = s.f.store.promoteGitPromotionAttempt({
+    attemptId: s.f.prepared.attemptId,
+    context: {
+      ...s.f.context,
+      // Another writer moves the destination just before the write.
+      plans: observingPlans(s.f.plans, (n) => {
+        if (n === 2) git(s.f.root, "update-ref", "refs/heads/target", moved);
+      }),
+    },
+    trust: s.f.trust,
+    hostControl: s.f.hostControl,
+    owner: s.f.owner,
+  });
+  assert.equal(result.status.state, "indeterminate");
+  const bundle = exportBundle(s, s.f.prepared.attemptId);
+  const expected = expectedRelease(bundle);
+  const report = verify(s, bundle, { repositoryPath: s.f.root, expected });
+  assert.equal(report.result, "indeterminate", JSON.stringify(report));
+  assert.ok(report.checks.every((check) => check.ok));
+  assert.equal(
+    failedAt(
+      verify(s, bundle, {
+        repositoryPath: s.f.root,
+        expected: { ...expected, destinationRef: "refs/heads/release" },
+      }),
+    ),
+    "expected_release",
+  );
+  const bundlePath = join(s.f.scratch, "bundle.json");
+  writeFileSync(bundlePath, JSON.stringify(bundle));
+  const cliResult = cli([
+    "verify-evidence",
+    "--bundle",
+    bundlePath,
+    "--trust",
+    s.trustPath,
+    "--repo",
+    s.f.root,
+    "--expect-repository-id",
+    expected.repositoryId,
+    "--expect-ref",
+    expected.destinationRef,
+    "--expect-commit",
+    expected.candidateCommitOid,
+  ]);
+  assert.equal(cliResult.code, 1);
+  assert.equal((JSON.parse(cliResult.stdout) as Json).result, "indeterminate");
 });

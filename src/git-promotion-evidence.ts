@@ -218,6 +218,60 @@ export interface GitPromotionEvidenceReport {
   checks: GitPromotionEvidenceCheck[];
 }
 
+/**
+ * The release a caller expects a bundle to describe, from its own trusted
+ * source (for example a release job's repository, branch and checked-out
+ * commit), never from the bundle. Supplying it also requires the Git object
+ * checks, so `unchecked_effect` cannot satisfy an expectation.
+ */
+export interface GitPromotionExpectedRelease {
+  repositoryId: string;
+  destinationRef: string;
+  candidateCommitOid: string;
+}
+
+export interface GitPromotionEvidenceOptions {
+  repositoryPath?: string;
+  patch?: Uint8Array;
+  expected?: GitPromotionExpectedRelease;
+}
+
+const EXPECTED_OID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
+
+// Every way the expectation is malformed or the bundle differs from it.
+function expectedReleaseProblems(
+  expected: GitPromotionExpectedRelease,
+  actual: GitPromotionExpectedRelease,
+  repositoryPath: string | undefined,
+): string[] {
+  const { repositoryId, destinationRef, candidateCommitOid } = expected;
+  if (
+    typeof repositoryId !== "string" ||
+    repositoryId.length === 0 ||
+    typeof destinationRef !== "string" ||
+    !destinationRef.startsWith("refs/") ||
+    typeof candidateCommitOid !== "string" ||
+    !EXPECTED_OID.test(candidateCommitOid)
+  )
+    return [
+      "expected release needs a repository ID, a full ref name starting with refs/, and a full lowercase commit ID",
+    ];
+  const problems: string[] = [];
+  const fields = [
+    "repositoryId",
+    "destinationRef",
+    "candidateCommitOid",
+  ] as const;
+  for (const field of fields)
+    if (expected[field] !== actual[field])
+      problems.push(
+        `${field} is ${JSON.stringify(actual[field])}, expected ${JSON.stringify(expected[field])}`,
+      );
+  if (repositoryPath === undefined)
+    problems.push("an expected release needs a repository to check objects");
+  return problems;
+}
+
 type GitObjectReader = (args: string[], input?: Uint8Array) => Buffer;
 
 class CheckFailed extends Error {}
@@ -231,7 +285,7 @@ class CheckFailed extends Error {}
 export function verifyGitPromotionEvidence(
   bundle: unknown,
   trustInput: unknown,
-  options: { repositoryPath?: string; patch?: Uint8Array } = {},
+  options: GitPromotionEvidenceOptions = {},
 ): GitPromotionEvidenceReport {
   const checks: GitPromotionEvidenceCheck[] = [];
   const report: GitPromotionEvidenceReport = { result: "failed", checks };
@@ -317,6 +371,23 @@ export function verifyGitPromotionEvidence(
     report.attemptId = manifest.attemptId;
     report.outcome = manifest.outcome.state;
     const { attempt, review, admission, outcome } = manifest;
+    const expected = options.expected;
+    if (expected !== undefined) {
+      const problems = expectedReleaseProblems(
+        expected,
+        {
+          repositoryId: manifest.repositoryId,
+          destinationRef: manifest.destinationRef,
+          candidateCommitOid: attempt.prepared.candidateCommitOid,
+        },
+        options.repositoryPath,
+      );
+      check(
+        "expected_release",
+        problems.length === 0,
+        problems.length === 0 ? undefined : problems.join("; "),
+      );
+    }
 
     check(
       "review_links",

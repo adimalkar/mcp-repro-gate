@@ -81,13 +81,15 @@ export const GIT_REVIEW_USAGE = `Usage:
   reprogate git-review recover --config <absolute-path> --attempt-id <uuid> --confirm-quiescent
   reprogate git-review export-evidence --config <absolute-path> --attempt-id <uuid>
   reprogate git-review verify-evidence --bundle <bundle.json> --trust <trust.json> [--repo <path>] [--patch <change.patch>]
+      [--expect-repository-id <id> --expect-ref <refs/heads/...> --expect-commit <oid>]
 
 Every listed option is required exactly once, as "--name value", except
 bracketed ones, which are optional; --confirm-quiescent takes no value. --config must be absolute; other paths
 resolve against the current working directory. Proposals must match the
 config version. promote, resume, status, recover and export-evidence need a version 2
 config; export-evidence also needs its evidence signing key. verify-evidence
-needs no config: it checks a bundle offline against trust.json.
+needs no config: it checks a bundle offline against trust.json. The three
+--expect-* options go together, and also require --repo.
 --expires-at is canonical UTC such as 2030-01-01T00:00:00.000Z.
 JSON results go to stdout; sign shows the escaped staged diff on stderr.
 Exit status: 0 success or true (promote/resume: confirmed), 1 failure or a
@@ -116,12 +118,26 @@ const COMMANDS = {
   status: ["config", "attempt-id"],
   recover: ["config", "attempt-id", "confirm-quiescent"],
   "export-evidence": ["config", "attempt-id"],
-  "verify-evidence": ["bundle", "trust", "repo", "patch"],
+  "verify-evidence": [
+    "bundle",
+    "trust",
+    "repo",
+    "patch",
+    "expect-repository-id",
+    "expect-ref",
+    "expect-commit",
+  ],
 } as const;
 
 // Options a command may omit; every other listed option is required.
 const OPTIONAL: Partial<Record<Command, ReadonlySet<string>>> = {
-  "verify-evidence": new Set(["repo", "patch"]),
+  "verify-evidence": new Set([
+    "repo",
+    "patch",
+    "expect-repository-id",
+    "expect-ref",
+    "expect-commit",
+  ]),
 };
 
 // Options that are present-or-absent flags rather than "--name value".
@@ -1112,9 +1128,28 @@ function runVerifyEvidence(options: Options, io: GitReviewCliIo): number {
   );
   const repo = options.get("repo");
   const patchPath = options.get("patch");
+  const expect = [
+    options.get("expect-repository-id"),
+    options.get("expect-ref"),
+    options.get("expect-commit"),
+  ];
+  const [repositoryId, destinationRef, candidateCommitOid] = expect;
+  if (expect.some((value) => value === undefined)) {
+    if (expect.some((value) => value !== undefined))
+      throw new UsageError(
+        "--expect-repository-id, --expect-ref and --expect-commit go together",
+      );
+  } else if (repo === undefined) {
+    throw new UsageError("The --expect-* options also need --repo");
+  }
   const report = verifyGitPromotionEvidence(bundle, trust, {
     ...(repo === undefined ? {} : { repositoryPath: resolve(repo) }),
     ...(patchPath === undefined ? {} : { patch: readPatch(patchPath) }),
+    ...(repositoryId === undefined ||
+    destinationRef === undefined ||
+    candidateCommitOid === undefined
+      ? {}
+      : { expected: { repositoryId, destinationRef, candidateCommitOid } }),
   });
   io.stdout(asciiJson(report));
   return report.result === "verified" ? 0 : 1;
