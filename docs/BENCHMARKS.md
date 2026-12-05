@@ -150,6 +150,30 @@ Input tokens count cached input and are summed over every model request in the t
 
 Limits of this pilot: one run per task, host and surface, so there is no variance estimate. All three tasks are the same kind of lookup, and the prompt names the calls to make. The `sonnet` alias was recorded, not the model it resolved to. Two earlier diagnostic reports (nine runs) are excluded: in both, the direct Codex run was refused approval because the graph tools lacked `readOnlyHint`, which the relay then added. Their other seven runs all passed.
 
+### One-call result
+
+All 54 runs passed on December 5, 2026 under rubric v3: three tasks, three repetitions each, in Codex CLI and Claude Code, on the three façade surfaces at ReproGate `ce6b142`. See [the run report](benchmarks/two-host-v3.json) for versions, the binary digest and each call. The direct surface was not rerun; in all 18 direct runs of an earlier full matrix it made 2 calls and returned 8,241 result bytes.
+
+| Host        | Surface          | Pass | Median calls (range) | Median result bytes | Paired byte reduction | Tool list bytes | Median time | Median input tokens | Median output tokens |
+| ----------- | ---------------- | ---: | -------------------: | ------------------: | --------------------: | --------------: | ----------: | ------------------: | -------------------: |
+| Codex CLI   | façade           |  9/9 |              8 (8–8) |              22,230 |                     — |          10,155 |      26.4 s |             178,995 |                  673 |
+| Codex CLI   | with graph views |  9/9 |              8 (7–8) |              17,244 |                 22.4% |          10,155 |      27.7 s |             176,971 |                  721 |
+| Codex CLI   | one-call         |  9/9 |              3 (3–3) |              11,530 |                 48.1% |          12,159 |      17.5 s |             109,356 |                  493 |
+| Claude Code | façade           |  9/9 |              7 (7–8) |              22,233 |                     — |          10,303 |      18.2 s |              52,976 |                1,260 |
+| Claude Code | with graph views |  9/9 |              7 (7–8) |              17,247 |                 22.9% |          10,303 |      18.1 s |              50,277 |                1,260 |
+| Claude Code | one-call         |  9/9 |              2 (2–2) |               4,774 |                 78.5% |          12,307 |       9.5 s |              17,806 |                  731 |
+
+The paired reduction compares each run with the façade run for the same host, task and repetition, then takes the median. Input tokens include cache reads and creation, summed over the turn.
+
+- **Against the proposal's targets:** one-call needed a median of 3 calls in Codex CLI and 2 in Claude Code (target: at most 4), with 48.1% and 78.5% fewer result bytes than the existing façade (target: at least 25%), at equal completion (9/9 on every surface). The smallest paired reduction was 44.5% in Codex CLI and 73.0% in Claude Code.
+- **Where the calls went:** Codex CLI called `catalog.search` once and `action.call` twice in every run. About 7 KB of its result bytes are that search, which returns the graph tools' input schemas. Claude Code called `action.call` twice and never searched. Neither host used `action.plan` or `action.run` on this surface.
+- **The tool list grows.** `action.call` adds about 2 KB to the list. Counting one list per session with the results, the paired reduction is 26.9% in Codex CLI and 47.5% in Claude Code.
+- **Compact graph views alone** cut result bytes by about 22% and left the call count unchanged.
+- **Whole turn:** one-call's median paired input tokens were 0.61× the façade's in Codex CLI and 0.34× in Claude Code; time was 0.70× and 0.49×.
+- **Fences:** Claude Code wrapped 7 of its 27 answers in a Markdown fence (1, 4 and 2 by surface), and Codex CLI none. Rubric v3 scores these; under v2 they failed.
+
+Limits: three lookups of the same kind, with a prompt that names both graph tools, and two downstream tools in the catalog. One model per host (`gpt-6.2-sol`, and the `sonnet` alias, whose resolved model was not recorded). Byte counts are MCP result payloads, not tokens. Two other reports are excluded: a 72-run matrix at `3ea2cc2` under rubric v2, where every Codex CLI run passed and all 12 Claude Code failures were fenced answers, and a matrix stopped partway after an independent review changed the code and the schedule.
+
 ## Two-host protocol (manual)
 
 This protocol measures the Phase 4 exit criteria in real hosts. Run it in at least two MCP hosts, such as Claude Code and Codex CLI, with each host's own model settings fixed for the whole run.
