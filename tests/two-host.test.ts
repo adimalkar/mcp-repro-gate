@@ -14,15 +14,18 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { mediationConfigSchema } from "../src/mediation.js";
 import {
   createReportWriter,
   measure,
+  mediationFor,
   pinnedDefinition,
   runTrials,
   trialSchedule,
   type Trial,
 } from "../benchmarks/two-host.js";
 import {
+  SURFACES,
   wireCallFailed,
   wireSampleSchema,
 } from "../benchmarks/two-host-wire.js";
@@ -56,7 +59,7 @@ const answer = JSON.stringify({path: "src/canonical-json.ts", source: env.FIXTUR
 const answerEvent = {type: "item.completed", item: {type: "agent_message", text: answer}};
 const calls = ["search_graph", "get_code_snippet"].map(name => ({
   method:"tools/call", bytes:37, error:false,
-  ...(env.FIXTURE_SURFACE==="direct" ? {tool:name} : {tool:"action.run",graphTool:name}),
+  ...(env.FIXTURE_SURFACE==="direct" ? {tool:name} : {tool:env.FIXTURE_SURFACE==="one-call" ? "action.call" : "action.run",graphTool:name}),
 }));
 fs.appendFileSync("wire.jsonl", calls.map(x=>JSON.stringify(x)).join("\\n")+"\\n");
 if (env.FIXTURE_HOST === "codex") {
@@ -250,6 +253,56 @@ test("a graph setup failure leaves the report name available", (t) => {
   assert.equal(existsSync(report), false);
 });
 
+test("repetitions rotate the surface order so each takes every position", (t) => {
+  const plan = trialSchedule(3, "a", "b", SURFACES, 2);
+  assert.equal(plan.length, 3 * 2 * SURFACES.length * 2);
+  const blocks = Array.from({ length: plan.length / SURFACES.length }, (_, i) =>
+    plan.slice(i * SURFACES.length, (i + 1) * SURFACES.length),
+  );
+  for (const block of blocks) {
+    assert.deepEqual(
+      block.map((trial) => trial.surface).sort(),
+      [...SURFACES].sort(),
+    );
+    assert.equal(new Set(block.map((trial) => trial.host)).size, 1);
+  }
+  // 12 blocks over 4 surfaces: each surface is in each position 3 times.
+  for (const surface of SURFACES)
+    for (let position = 0; position < SURFACES.length; position++)
+      assert.equal(
+        blocks.filter((block) => block[position]?.surface === surface).length,
+        3,
+      );
+  assert.deepEqual([...new Set(plan.map((trial) => trial.repetition))], [1, 2]);
+  // The two-surface default keeps the pilot's alternating order.
+  assert.deepEqual(
+    trialSchedule(2, "a", "b").map((trial) => trial.surface),
+    [
+      "direct",
+      "facade",
+      "facade",
+      "direct",
+      "direct",
+      "facade",
+      "facade",
+      "direct",
+    ],
+  );
+  // Every façade surface is a valid mediation configuration.
+  for (const surface of ["facade", "views", "one-call"] as const)
+    assert.ok(mediationConfigSchema.safeParse(mediationFor(surface)).success);
+  assert.deepEqual(mediationFor("one-call").oneCall, [
+    "graph.search_graph",
+    "graph.get_code_snippet",
+  ]);
+  assert.equal("oneCall" in mediationFor("views"), false);
+  assert.equal("result" in mediationFor("facade"), false);
+  // A one-call trial passes only through action.call results.
+  const [oneCall] = plan.filter((trial) => trial.surface === "one-call");
+  assert.ok(oneCall);
+  assert.equal(fixtureRun(scratch(t), oneCall, source).pass, true);
+});
+
 test("the wire recorder counts graph application errors on both surfaces", () => {
   const direct = { tool: "search_graph" } as const;
   const facade = { tool: "action.run", graphTool: "search_graph" } as const;
@@ -269,6 +322,25 @@ test("the wire recorder counts graph application errors on both surfaces", () =>
   assert.equal(
     wireCallFailed(direct, {
       result: { content: [{ type: "text", text: '{"results":[]}' }] },
+    }),
+    false,
+  );
+  const oneCall = { tool: "action.call", graphTool: "search_graph" } as const;
+  assert.equal(
+    wireCallFailed(oneCall, {
+      result: { structuredContent: { outcome: "succeeded", content: text } },
+    }),
+    true,
+  );
+  assert.equal(
+    wireCallFailed(oneCall, {
+      result: { structuredContent: { outcome: "failed", content: [] } },
+    }),
+    true,
+  );
+  assert.equal(
+    wireCallFailed(oneCall, {
+      result: { structuredContent: { outcome: "succeeded", content: [] } },
     }),
     false,
   );
@@ -356,6 +428,17 @@ rl.on("line",line=>{const msg=JSON.parse(line);if(msg.id===1){first=msg;return;}
         });
         await reply();
       }
+      // action.call names the tool itself; no plan precedes it.
+      for (const [id, toolRef] of [
+        [7, "graph.get_code_snippet"],
+        [8, "other.search_graph"],
+      ] as const) {
+        call(id, "action.call", {
+          toolRef,
+          response: { structuredContent: { outcome: "succeeded" } },
+        });
+        await reply();
+      }
     } finally {
       child.stdin.end();
       await closed;
@@ -371,6 +454,15 @@ rl.on("line",line=>{const msg=JSON.parse(line);if(msg.id===1){first=msg;return;}
       [
         ["get_code_snippet", true],
         ["search_graph", false],
+        [undefined, false],
+      ],
+    );
+    assert.deepEqual(
+      samples
+        .filter((s) => s.tool === "action.call")
+        .map((s) => [s.graphTool, s.error]),
+      [
+        ["get_code_snippet", false],
         [undefined, false],
       ],
     );

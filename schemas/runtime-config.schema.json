@@ -45,6 +45,14 @@
       ],
       "properties": {
         "heldApprovals": { "type": "boolean" },
+        "oneCall": {
+          "description": "Opt-in action.call: these catalog tool references can be planned and run in one call when policy allows them. Each must be a catalog tool whose effects are all listed in effects; runtime validation checks this.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 256 }
+        },
         "effects": {
           "type": "array",
           "minItems": 1,

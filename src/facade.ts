@@ -37,6 +37,19 @@ export const catalogSearchOutputSchema = z.object({
   ),
 });
 
+// With action.call, search also returns the input schemas of the tools it
+// can run, so one search is enough. Other deployments keep the plain shape.
+export const catalogSearchOneCallOutputSchema = z.object({
+  tools: z.array(
+    z.object({
+      toolRef: z.string(),
+      description: z.string(),
+      effects: z.array(effectSchema),
+      inputSchema: z.unknown().optional(),
+    }),
+  ),
+});
+
 export const catalogDescribeOutputSchema = z.object({
   toolRef: z.string(),
   description: z.string(),
@@ -113,6 +126,13 @@ export const actionRunStrikesOutputSchema = actionRunOutputSchema.extend({
     })
     .optional(),
 });
+
+// action.call reports the plan it made, so a run can still be inspected.
+export const actionCallOutputSchema = actionRunOutputSchema.extend({
+  actionId: digestSchema,
+});
+export const actionCallStrikesOutputSchema =
+  actionRunStrikesOutputSchema.extend({ actionId: digestSchema });
 
 /** One catalog entry, including the schema digest a plan would bind. */
 export function describeCatalogTool(tool: CatalogTool) {

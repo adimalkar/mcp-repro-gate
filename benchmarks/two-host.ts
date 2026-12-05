@@ -34,6 +34,8 @@ import {
   GRAPH_ENV,
   GRAPH_TOOLS,
   object,
+  SURFACES,
+  type Surface,
   type WireSample,
   wireSampleSchema,
 } from "./two-host-wire.js";
@@ -49,7 +51,6 @@ const budget = {
   encoding: "utf8",
 } as const;
 type Host = "codex" | "claude";
-type Surface = "direct" | "facade";
 type Task = (typeof tasks)[number];
 const forwardedEnv = [...GRAPH_ENV, "CAPABILITY", "RECEIPT"].map(
   (name) => ENV_PREFIX + name,
@@ -183,6 +184,7 @@ export interface Trial {
   model: string;
   surface: Surface;
   task: Task;
+  repetition: number;
 }
 type StartHost = (
   host: Host,
@@ -204,7 +206,7 @@ export function measure(
   const input = [
     "You are completing a read-only lookup in a public software benchmark. Use only the supplied bench MCP server. Do not use shell or file tools.",
     `Find the definition of the TypeScript function ${task.symbol} in graph project ${project}. Use both search_graph and get_code_snippet.`,
-    "With direct graph tools, call search_graph and get_code_snippet directly. With catalog and action tools, discover the graph tools, plan each call, and run it through the action API.",
+    "With direct graph tools, call search_graph and get_code_snippet directly. With catalog and action tools, discover the graph tools and run each call through the action tools the server offers.",
     'Return only a JSON object with fields "path" (repository-relative file path) and "source" (the entire function definition as a string).',
     "If a tool returns an absolute path, use its src/ suffix.",
   ].join("\n");
@@ -237,7 +239,8 @@ export function measure(
         !sample.error &&
         (surface === "direct"
           ? sample.tool === tool
-          : sample.tool === "action.run" && sample.graphTool === tool),
+          : (sample.tool === "action.run" || sample.tool === "action.call") &&
+            sample.graphTool === tool),
     ),
   );
   let answer: Record<string, unknown> = {};
@@ -309,25 +312,49 @@ export function measure(
   };
 }
 
+/**
+ * Each block runs every surface once for one task and host. Successive
+ * blocks rotate the order, so each surface takes each position equally
+ * often across a balanced matrix.
+ */
 export function trialSchedule(
   count: number,
   codexModel: string,
   claudeModel: string,
+  surfaces: readonly Surface[] = ["direct", "facade"],
+  repetitions = 1,
 ) {
   const trials: Trial[] = [];
-  for (const [index, task] of tasks.slice(0, count).entries()) {
-    for (const [host, model] of [
-      ["codex", codexModel],
-      ["claude", claudeModel],
-    ] as const) {
-      const order: Surface[] =
-        (index + Number(host === "claude")) % 2 === 0
-          ? ["direct", "facade"]
-          : ["facade", "direct"];
-      for (const surface of order) trials.push({ host, model, surface, task });
-    }
-  }
+  let block = 0;
+  for (let repetition = 1; repetition <= repetitions; repetition++)
+    for (const task of tasks.slice(0, count))
+      for (const [host, model] of [
+        ["codex", codexModel],
+        ["claude", claudeModel],
+      ] as const) {
+        const shift = block++ % surfaces.length;
+        for (const surface of [
+          ...surfaces.slice(shift),
+          ...surfaces.slice(0, shift),
+        ])
+          trials.push({ host, model, surface, task, repetition });
+      }
   return trials;
+}
+
+/** Host-mediated configuration for each façade surface. */
+export function mediationFor(surface: Exclude<Surface, "direct">) {
+  const graphViews = [
+    { serverRef: "graph", toolName: "search_graph", view: "search" },
+    { serverRef: "graph", toolName: "get_code_snippet", view: "snippet" },
+  ];
+  return {
+    effects: ["local_read"],
+    ...(surface === "facade" ? {} : { result: { graphViews } }),
+    ...(surface === "one-call"
+      ? { oneCall: GRAPH_TOOLS.map((tool) => "graph." + tool) }
+      : {}),
+  };
 }
 
 type TrialRow = Omit<Trial, "task"> & { task: string } & (
@@ -409,17 +436,28 @@ export function createReportWriter(outputPath: string) {
 }
 
 async function main() {
-  const [graph, output, codexModel, claudeModel, count = "3"] =
-    process.argv.slice(2);
+  const [
+    graph,
+    output,
+    codexModel,
+    claudeModel,
+    count = "3",
+    repetitions = "1",
+    surfaceList = "direct,facade",
+  ] = process.argv.slice(2);
+  const surfaces = surfaceList.split(",");
   if (
     !graph ||
     !output ||
     !codexModel ||
     !claudeModel ||
-    !/^[123]$/u.test(count)
+    !/^[123]$/u.test(count) ||
+    !/^[1-9]$/u.test(repetitions) ||
+    new Set(surfaces).size !== surfaces.length ||
+    !surfaces.every((surface) => SURFACES.some((known) => known === surface))
   ) {
     throw new Error(
-      "Usage: two-host <graph-binary> <report.json> <codex-model> <claude-model> [task-count=3]",
+      `Usage: two-host <graph-binary> <report.json> <codex-model> <claude-model> [task-count=3] [repetitions=1] [surfaces=direct,facade; any of ${SURFACES.join(",")}]`,
     );
   }
   const outputPath = resolve(output);
@@ -571,7 +609,8 @@ async function main() {
     const writeReport = createReportWriter(outputPath);
     const publish = (runs: TrialRow[]) => {
       writeReport({
-        benchmarkVersion: 2,
+        benchmarkVersion: 3,
+        surfaces,
         rubric: "exact-function-v2",
         source,
         versions,
@@ -579,10 +618,19 @@ async function main() {
       });
     };
     const runs = runTrials(
-      trialSchedule(Number(count), codexModel, claudeModel),
+      trialSchedule(
+        Number(count),
+        codexModel,
+        claudeModel,
+        surfaces as Surface[],
+        Number(repetitions),
+      ),
       (trial) => {
-        const { task, host, surface } = trial;
-        const cwd = join(scratch, task.symbol + "-" + host + "-" + surface);
+        const { task, host, surface, repetition } = trial;
+        const cwd = join(
+          scratch,
+          [task.symbol, host, surface, repetition].join("-"),
+        );
         mkdirSync(cwd);
         const config = join(cwd, "runtime.json");
         saveJson(config, {
@@ -609,7 +657,7 @@ async function main() {
             maxEntries: 16,
             maxBytes: 1024,
           },
-          mediation: { effects: ["local_read"] },
+          ...(surface === "direct" ? {} : { mediation: mediationFor(surface) }),
           secrets: {
             capabilitySecretEnv: "REPROGATE_BENCH_CAPABILITY",
             receiptSecretEnv: "REPROGATE_BENCH_RECEIPT",
@@ -624,7 +672,7 @@ async function main() {
         if (!expected) throw new Error("Missing scoring fixture");
         const run = measure(trial, expected, cwd, target, env);
         process.stderr.write(
-          `${host} ${task.symbol} ${surface}: ${run.pass ? "pass" : "failed"}; ${String(run.toolCallResponses)} calls, ${String(run.toolResultBytes)} bytes\n`,
+          `${host} ${task.symbol} ${surface} #${String(repetition)}: ${run.pass ? "pass" : "failed"}; ${String(run.toolCallResponses)} calls, ${String(run.toolResultBytes)} bytes\n`,
         );
         return run;
       },

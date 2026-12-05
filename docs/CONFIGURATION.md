@@ -154,6 +154,27 @@ The server then issues and consumes a one-use capability itself, so the model ne
 
 To expose a backend's tools without copying schemas by hand, run `reprogate catalog import`. [Proxying a code graph](CODE_GRAPH.md) walks through it for codebase-memory-mcp.
 
+### One-call reads
+
+With `action.run`, every downstream call is two façade calls: `action.plan`, then `action.run`. For read tools an agent uses all the time, such as code graph lookups, list them in `oneCall`:
+
+```json
+"mediation": {
+  "effects": ["local_read"],
+  "oneCall": ["graph.search_graph", "graph.get_code_snippet"]
+}
+```
+
+This registers `action.call { toolRef, arguments, detail? }`, which plans and runs the call together. `toolRef` is an enum of the listed tools, so hosts see them in the tool list, and `catalog.search` includes the `inputSchema` of those tools (and only those). A lookup can then be one search and one call per tool, or no search at all.
+
+- **Same checks.** Every condition above still applies, and so does every executor check. The plan is stored as usual and its `actionId` comes back in the summary, so `action.inspect` and `policy.explain` work on it. The receipt's `capabilityId` is `host-mediated:…`, as with `action.run`.
+- **Never more than `allow`.** When policy decides `approval_required` or `deny`, nothing runs. The error result gives `not_allowed`, the plan's `actionId`, its `decision` and its `nextStep`. `action.call` never uses a held approval. Approval-required tools go through `action.plan` and `action.run`.
+- **Checked at startup.** Each entry must be a catalog tool whose effects are all listed in `effects`, so a write tool can never be added. At most 64 entries, no duplicates. Arguments that fail the tool's input schema are refused before anything runs.
+- **Annotations.** `action.call` is annotated read-only and non-destructive, since it runs only the listed read tools. It is open-world when `effects` includes `network_read`. Like every façade call, it records the plan and the receipt in ReproGate's own store.
+- **Results.** The same compact result as `action.run`, with `actionId` added. The two-strike gate and compact graph views apply unchanged.
+
+Without `oneCall`, `action.call` is absent and `catalog.search` results are unchanged. Older runtimes reject the key.
+
 ### Host-held approvals
 
 Plans that policy decides `approval_required` normally need a capability token, which the model passes to `action.execute`. With `"heldApprovals": true` in `mediation`, an operator can approve a plan on the host instead:

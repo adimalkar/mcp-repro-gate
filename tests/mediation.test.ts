@@ -20,6 +20,7 @@ import { demoPolicy } from "../src/demo-config.js";
 import { digestCanonical } from "../src/digest.js";
 import type { ReproGateExecutor } from "../src/executor.js";
 import {
+  actionCallOutputSchema,
   actionRunOutputSchema,
   actionRunStrikesOutputSchema,
 } from "../src/facade.js";
@@ -1305,4 +1306,205 @@ test("action.run reports strikes, refuses with the resolver and states the rule"
     limit: 2,
     resolverToolRef: "configured.resolve",
   });
+});
+
+test("action.call plans and runs a configured read in one call", async (context) => {
+  const { runtime, client, call, counts } = await configuredRuntime(context, {
+    effects: ["local_read"],
+    oneCall: ["configured.echo", "configured.resolve"],
+  });
+  const tool = (await client.listTools()).tools.find(
+    (entry) => entry.name === "action.call",
+  );
+  assert.ok(tool);
+  const { readOnlyHint, destructiveHint, openWorldHint } =
+    tool.annotations ?? {};
+  assert.deepEqual(
+    [readOnlyHint, destructiveHint, openWorldHint],
+    [true, false, false],
+  );
+  const toolRefSchema: unknown = Reflect.get(
+    tool.inputSchema.properties ?? {},
+    "toolRef",
+  );
+  assert.deepEqual((toolRefSchema as { enum?: string[] } | undefined)?.enum, [
+    "configured.echo",
+    "configured.resolve",
+  ]);
+  assert.equal(
+    JSON.stringify(tool.inputSchema).includes("capabilityToken"),
+    false,
+  );
+  // One search returns the schemas action.call needs, and only theirs.
+  const found = (await call("catalog.search", { query: "configured" }))
+    .structuredContent as {
+    tools: { toolRef: string; inputSchema?: unknown }[];
+  };
+  assert.deepEqual(
+    found.tools.map((entry) => [entry.toolRef, "inputSchema" in entry]),
+    [
+      ["configured.echo", true],
+      ["configured.publish", false],
+      ["configured.resolve", true],
+    ],
+  );
+  assert.deepEqual(found.tools[0]?.inputSchema, textSchema);
+  const search = (await client.listTools()).tools.find(
+    (entry) => entry.name === "catalog.search",
+  );
+  assert.match(
+    search?.description ?? "",
+    /only for tools action\.call can run/u,
+  );
+
+  const result = await call("action.call", {
+    toolRef: "configured.echo",
+    arguments: { text: "one call" },
+    detail: "full",
+  });
+  assert.equal(result.isError, undefined, JSON.stringify(result.content));
+  const summary = actionCallOutputSchema.parse(result.structuredContent);
+  assert.equal(summary.outcome, "succeeded");
+  assert.ok(summary.content.some((item) => item.text.includes("one call")));
+  const { content: text, ...withoutText } = summary;
+  assert.deepEqual(JSON.parse(result.content[0]?.text ?? ""), withoutText);
+  assert.deepEqual(result.content.slice(1), text);
+  // The same plan, capability and receipt as action.plan then action.run.
+  const plan = runtime.kernel.explain(summary.actionId);
+  assert.equal(plan?.policy.decision, "allow");
+  assert.equal(plan.envelope.tool.toolName, "echo");
+  const record = runtime.store.getExecution(summary.executionId);
+  assert.ok(record?.receipt);
+  assert.equal(record.actionId, summary.actionId);
+  assert.equal(
+    record.capabilityId,
+    `host-mediated:${summary.actionId.slice(7)}:1`,
+  );
+  assert.equal(record.receipt.receiptDigest, summary.receiptDigest);
+  assert.equal(verifyExecutionReceipt(record.receipt, receiptSecret), true);
+  const inspected = await call("action.inspect", {
+    actionId: summary.actionId,
+  });
+  assert.equal(
+    (inspected.structuredContent as { nextStep: string }).nextStep,
+    "stop",
+  );
+  assert.deepEqual(counts(), { executions: 1, tokenUses: 1 });
+});
+
+test("action.call never runs a call that policy does not allow", async (context) => {
+  for (const [decision, nextStep] of [
+    ["approval_required", "await_approval"],
+    ["deny", "stop"],
+  ] as const) {
+    const { call, counts } = await configuredRuntime(
+      context,
+      {
+        effects: ["local_read"],
+        heldApprovals: true,
+        oneCall: ["configured.echo"],
+      },
+      ["local_read"],
+      { local_read: decision },
+    );
+    const refused = await call("action.call", {
+      toolRef: "configured.echo",
+      arguments: { text: "x" },
+    });
+    assert.equal(refused.isError, true, decision);
+    const body = JSON.parse(refused.content[0]?.text ?? "") as Record<
+      string,
+      unknown
+    >;
+    assert.deepEqual(
+      { ...body, actionId: undefined },
+      { error: "not_allowed", actionId: undefined, decision, nextStep },
+    );
+    assert.match(String(body.actionId), /^sha256:[0-9a-f]{64}$/u);
+    assert.deepEqual(counts(), { executions: 0, tokenUses: 0 }, decision);
+  }
+
+  const { call, counts } = await configuredRuntime(context, {
+    effects: ["local_read"],
+    oneCall: ["configured.echo"],
+  });
+  // Arguments the tool can never accept, and a tool not configured here.
+  const invalid = await call("action.call", {
+    toolRef: "configured.echo",
+    arguments: { text: 1 },
+  });
+  assert.equal(invalid.isError, true);
+  assert.match(invalid.content[0]?.text ?? "", /fail the input schema/u);
+  const unlisted = await call("action.call", {
+    toolRef: "configured.publish",
+    arguments: { content: "x" },
+  });
+  assert.equal(unlisted.isError, true);
+  assert.deepEqual(counts(), { executions: 0, tokenUses: 0 });
+});
+
+test("action.call tools must be catalog tools with only mediated effects", async (context) => {
+  for (const oneCall of [["configured.publish"], ["configured.missing"]])
+    await assert.rejects(
+      configuredRuntime(context, { effects: ["local_read"], oneCall }),
+      /One-call tool configured\.(publish|missing) must be a catalog tool with only mediated effects/u,
+    );
+  // Held approvals alone mediate no effect, so nothing can run in one call.
+  await assert.rejects(
+    configuredRuntime(context, {
+      heldApprovals: true,
+      oneCall: ["configured.echo"],
+    }),
+    /One-call tool configured\.echo/u,
+  );
+  for (const invalid of [
+    { effects: ["local_read"], oneCall: [] },
+    { effects: ["local_read"], oneCall: ["a", "a"] },
+    { effects: ["local_read"], oneCall: [""] },
+  ])
+    assert.equal(
+      mediationConfigSchema.safeParse(invalid).success,
+      false,
+      JSON.stringify(invalid),
+    );
+  const schema = JSON.parse(
+    readFileSync(
+      fileURLToPath(
+        new URL("../../schemas/runtime-config.schema.json", import.meta.url),
+      ),
+      "utf8",
+    ),
+  ) as { $defs: { mediation: object } };
+  const validate = new Ajv2020({ strict: true }).compile(
+    schema.$defs.mediation,
+  );
+  assert.equal(
+    validate({ effects: ["local_read"], oneCall: ["graph.search_graph"] }),
+    true,
+  );
+  for (const oneCall of [[], ["a", "a"], [""]])
+    assert.equal(
+      validate({ effects: ["local_read"], oneCall }),
+      false,
+      JSON.stringify(oneCall),
+    );
+
+  // Without the option, nothing changes.
+  const plain = await configuredRuntime(context, { effects: ["local_read"] });
+  assert.equal(
+    (await plain.client.listTools()).tools.some(
+      (tool) => tool.name === "action.call",
+    ),
+    false,
+  );
+  const found = (await plain.call("catalog.search", { query: "configured" }))
+    .structuredContent as { tools: object[] };
+  assert.ok(found.tools.every((entry) => !("inputSchema" in entry)));
+  const search = (await plain.client.listTools()).tools.find(
+    (tool) => tool.name === "catalog.search",
+  );
+  assert.equal(
+    JSON.stringify(search?.outputSchema).includes("inputSchema"),
+    false,
+  );
 });

@@ -48,6 +48,12 @@ export const mediationConfigSchema = z
       .refine((effects) => new Set(effects).size === effects.length)
       .optional(),
     heldApprovals: z.boolean().optional(),
+    oneCall: z
+      .array(z.string().min(1).max(256))
+      .min(1)
+      .max(64)
+      .refine((refs) => new Set(refs).size === refs.length)
+      .optional(),
     maxRunsPerPlan: z.number().int().min(1).max(MAX_RUNS_PER_PLAN).optional(),
     result: z
       .object({
@@ -263,6 +269,23 @@ export class HostMediator {
         );
       this.#resolverKey = toolKey(resolver);
     }
+    // action.call runs only tools whose every effect is mediated here.
+    for (const toolRef of config.oneCall ?? []) {
+      const tool = kernel.describe(toolRef);
+      if (
+        tool === undefined ||
+        tool.effects.length === 0 ||
+        !tool.effects.every((effect) => this.#effects.has(effect))
+      )
+        throw new Error(
+          `One-call tool ${toolRef} must be a catalog tool with only mediated effects`,
+        );
+    }
+  }
+
+  /** Catalog tools action.call may plan and run in one call. */
+  get oneCallTools(): readonly string[] {
+    return this.config.oneCall ?? [];
   }
 
   /** The configured strike gate, for tool descriptions. */
