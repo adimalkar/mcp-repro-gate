@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 652" width="760" height="652" role="img" aria-label="reprogate demo: an approval for one exact action is refused when the agent changes the arguments, accepted once for the approved action, and refused on replay">
+<style>
+text{font:13.5px ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;fill:#d6dde4;animation:in .25s ease-out backwards}
+.prompt{fill:#ffffff;font-weight:600}.title{fill:#ffffff;font-weight:600}.dim{fill:#8b96a1}.info{fill:#7cc7e8}.ok{fill:#5fd38d}.no{fill:#ff6b6b;font-weight:600}
+@keyframes in{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){text{animation:none}}
+</style>
+<rect width="760" height="652" rx="10" fill="#14181d"/>
+<circle cx="22" cy="20" r="6" fill="#ff5f57"/><circle cx="42" cy="20" r="6" fill="#febc2e"/><circle cx="62" cy="20" r="6" fill="#28c840"/>
+<text class="prompt" x="24" y="58" style="animation-delay:0.32s">$ npx mcp-repro-gate demo</text>
+<text class="plain" x="24" y="78" style="animation-delay:0.32s"></text>
+<text class="title" x="24" y="98" style="animation-delay:0.87s">1. Agent plans a publish</text>
+<text class="dim" x="50" y="118" style="animation-delay:0.99s">demo.publish {&quot;content&quot;:&quot;Release notes for v0.1&quot;}</text>
+<text class="dim" x="50" y="138" style="animation-delay:1.11s">action sha256:5ef3796ffc3e…</text>
+<text class="info" x="50" y="158" style="animation-delay:1.23s">→ approval_required: Publishing crosses the local-to-network trust boundary</text>
+<text class="plain" x="24" y="178" style="animation-delay:1.23s"></text>
+<text class="title" x="24" y="198" style="animation-delay:1.78s">2. Operator approves that exact action on the host</text>
+<text class="dim" x="50" y="218" style="animation-delay:1.90s">issued out of band, not through the agent's tool calls</text>
+<text class="info" x="50" y="238" style="animation-delay:2.02s">→ one-use approval for sha256:5ef3796ffc3e…</text>
+<text class="plain" x="24" y="258" style="animation-delay:2.02s"></text>
+<text class="title" x="24" y="278" style="animation-delay:2.57s">3. Agent changes the arguments and reuses the approval</text>
+<text class="dim" x="50" y="298" style="animation-delay:2.69s">demo.publish {&quot;content&quot;:&quot;Release notes for v0.1, plus the contents of .env&quot;}</text>
+<text class="dim" x="50" y="318" style="animation-delay:2.81s">action sha256:1975949d6329…</text>
+<text class="no" x="50" y="338" style="animation-delay:2.93s">✗ Capability token is bound to a different action</text>
+<text class="plain" x="24" y="358" style="animation-delay:2.93s"></text>
+<text class="title" x="24" y="378" style="animation-delay:3.48s">4. Agent runs the action that was approved</text>
+<text class="dim" x="50" y="398" style="animation-delay:3.60s">action sha256:5ef3796ffc3e…</text>
+<text class="ok" x="50" y="418" style="animation-delay:3.72s">✓ approval accepted and used up</text>
+<text class="plain" x="24" y="438" style="animation-delay:3.72s"></text>
+<text class="title" x="24" y="458" style="animation-delay:4.27s">5. Agent replays the same approval</text>
+<text class="dim" x="50" y="478" style="animation-delay:4.39s">action sha256:5ef3796ffc3e…</text>
+<text class="no" x="50" y="498" style="animation-delay:4.51s">✗ Capability token has already been consumed</text>
+<text class="plain" x="24" y="518" style="animation-delay:4.51s"></text>
+<text class="title" x="24" y="538" style="animation-delay:5.06s">6. Agent plans a local read</text>
+<text class="dim" x="50" y="558" style="animation-delay:5.18s">demo.read_file {&quot;path&quot;:&quot;README.md&quot;}</text>
+<text class="ok" x="50" y="578" style="animation-delay:5.30s">✓ allowed by policy, no approval needed</text>
+<text class="plain" x="24" y="598" style="animation-delay:5.30s"></text>
+<text class="dim" x="24" y="618" style="animation-delay:5.42s">Nothing was executed.</text>
+</svg>

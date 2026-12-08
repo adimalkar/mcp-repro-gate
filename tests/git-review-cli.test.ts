@@ -908,7 +908,13 @@ test("legacy Phase 2 CLI commands and usage remain available", () => {
   }
   const demo = runCli(["demo"]);
   assert.equal(demo.status, 0, demo.err);
-  assert.match(demo.out, /Phase 1 plans and binds actions/u);
+  assert.match(demo.out, /an approval covers one exact action/u);
+  const demoJson = runCli(["demo", "--json"]);
+  assert.equal(demoJson.status, 0, demoJson.err);
+  assert.match(demoJson.out, /Phase 1 plans and binds actions/u);
+  const demoExtra = runCli(["demo", "--json", "extra"]);
+  assert.equal(demoExtra.status, 2);
+  assert.match(demoExtra.err, /Usage: reprogate demo \[--json\]/u);
   const approve = runCli(["approve"]);
   assert.equal(approve.status, 1);
   assert.match(approve.err, /Usage: reprogate approve/u);
