@@ -45,7 +45,8 @@
     "pack:check": "node dist/scripts/check-package.js",
     "start": "node dist/src/cli.js serve",
     "test": "npm run build --silent && node --test \"dist/tests/*.test.js\"",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "demo:svg": "npm run build --silent && node dist/scripts/demo-svg.js"
   },
   "engines": {
     "node": ">=22.13.0"
