@@ -116,6 +116,67 @@ node dist/src/cli.js verify-receipt --config /absolute/path/reprogate.json ./rec
 
 Several `serve` processes, for example one per agent host, can share one `databasePath`. Each capability still runs at most once. A process that begins an execution owns it under a lease that it renews every 10 seconds while the call is running, and which lapses 30 seconds after the last renewal. At startup, `serve` records as `indeterminate` only the executions whose owner's lease has lapsed. The CLI reports how many executions remain `prepared` after recovery. A worker that just exited can hold an unexpired lease. A crashed process's executions are recovered by the first startup after its lease lapses. Keep the database on a local filesystem: SQLite locking is not reliable over network filesystems, and leases compare wall clocks.
 
+## Preview a policy change
+
+`reprogate policy preview` compares the policy in a runtime config with a candidate over cases you supply, before you deploy it:
+
+```bash
+node dist/src/cli.js policy preview \
+  --config /absolute/path/reprogate.json \
+  --candidate-config /absolute/path/reprogate.next.json \
+  --cases /absolute/path/cases.json
+```
+
+`--candidate-policy <absolute-path>` takes a bare policy object instead of a whole config. A candidate config may differ from the current one only in `policy`, with the catalog in any order. The catalog, `mediation` and the other sections also decide what runs, and the preview attributes changes to the policy alone, so a candidate that changes them is refused and the refusal names the sections.
+
+The preview reads those three files and writes a JSON report to stdout. From each config it checks the document's shape but none of the files or relationships that `serve` checks. It never opens the database, starts a backend or needs a secret, so it runs in CI where none of them exist. It plans, approves and executes nothing. Every input must be a regular file of at most 1 MiB, in UTF-8 without a byte-order mark or duplicate JSON keys. That is stricter than `serve`, which takes the last of duplicate keys. Exit status is 0 with a report, 1 on an error, and 2 on a usage error.
+
+The cases file follows [`schemas/policy-preview-cases.schema.json`](../schemas/policy-preview-cases.schema.json) (at most 1,000 cases with unique ids). The preview also accepts envelopes saved before planning removed repeated sensitivity labels, and ignores their timestamps.
+
+```json
+{
+  "previewVersion": 1,
+  "cases": [
+    { "id": "publish", "toolRef": "release.publish" },
+    {
+      "id": "pending-release",
+      "envelope": { "envelopeVersion": 1, "actionId": "sha256:…" }
+    }
+  ]
+}
+```
+
+A case names a catalog tool, or carries the complete envelope of a persisted plan (abbreviated above), for example the `envelope` that `action.inspect` returns. Policy decides by tool and effect, never by arguments, and an envelope holds only a digest of its arguments. A case with an `arguments` member, or any other unknown member, is refused. Error messages give paths and Zod issue codes. They never include an input value or a key name you chose, but a filesystem error names the path you passed. The report carries no arguments, principal or approval. It repeats case ids, tool refs and rule ids, so keep secrets out of those. Rule ids longer than 256 characters are refused, which bounds the report's size.
+
+The report keeps two questions apart:
+
+- `decisions`, one per case: the tool's decision under each policy and the change, `same`, `widened` (less strict) or `narrowed` (more strict). Tool cases also list each effect's decision and the rule that made it. `summary.decisions.newDenials` counts cases that become `deny`. A tool case says nothing about whether the tool can be planned. For example, a tool whose input schema is `false` still gets a decision.
+- `plans`, one per envelope case: whether host mediation would honour the plan under each policy. Mediation (`action.run`, `action.call` and held approvals) accepts a plan only under the exact policy digest it bound, with one decision for every catalog alias of its tool.
+
+| Status         | Current policy | Candidate policy                                                         |
+| -------------- | -------------- | ------------------------------------------------------------------------ |
+| `unchanged`    | honoured       | honoured                                                                 |
+| `stale`        | honoured       | refused                                                                  |
+| `restored`     | refused        | honoured, for example when the candidate rolls back to the plan's policy |
+| `not_current`  | refused        | refused                                                                  |
+| `undetermined` | —              | — (the envelope's `actionId` does not match its contents)                |
+
+Any change to the policy digest, even a rule for another tool, makes every current plan `stale` while its decision can stay `same`. A reformatted policy with the same canonical digest changes nothing. `restored` and `not_current` carry the reason the current policy refuses the plan.
+
+The plan status describes host mediation only. Two other paths do not recheck the live policy. A capability that `approve` already issued still runs its plan through `action.execute`, and `approve` still issues one for a stale plan from its saved decision. Revoke or let those expire. Git approvals are checked against `currentPolicy` in the Git review configuration, not the runtime policy, so preview that policy separately.
+
+A decision the preview cannot make is `undetermined`, with a `reason`:
+
+| Reason                                                   | Meaning                                                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `unknown_tool`                                           | The catalog has no such `toolRef`.                                                         |
+| `envelope_digest_mismatch`                               | The envelope's `actionId` does not match its contents.                                     |
+| `plan_tool_not_in_catalog`                               | No catalog tool still matches the plan's tool, schema and authority.                       |
+| `current_policy_ambiguous`, `candidate_policy_ambiguous` | Rules of equal priority disagree for this tool. That policy would refuse to plan it.       |
+| `current_aliases_disagree`, `candidate_aliases_disagree` | Catalog aliases of the plan's tool get different decisions, so mediation refuses the plan. |
+
+A plan's reason can also be `planned_under_other_policy`. The preview ignores plan expiry. No command yet exports pending plans from the database, so keep envelopes when you plan or inspect.
+
 ## Host-mediated execution
 
 Most actions need a person to approve them out of band, and the model passes the resulting capability token to `action.execute`. For read-only tools that your policy already decides `allow`, add an optional `mediation` section instead:
@@ -153,6 +214,27 @@ The server then issues and consumes a one-use capability itself, so the model ne
   - The receipt's `resultDigest` still covers the complete, unredacted downstream result.
 
 To expose a backend's tools without copying schemas by hand, run `reprogate catalog import`. [Proxying a code graph](CODE_GRAPH.md) walks through it for codebase-memory-mcp.
+
+### One-call reads
+
+With `action.run`, every downstream call is two façade calls: `action.plan`, then `action.run`. For read tools an agent uses all the time, such as code graph lookups, list them in `oneCall`:
+
+```json
+"mediation": {
+  "effects": ["local_read"],
+  "oneCall": ["graph.search_graph", "graph.get_code_snippet"]
+}
+```
+
+This registers `action.call { toolRef, arguments, detail? }`, which plans and runs the call together. `toolRef` is an enum of the listed tools, so hosts see them in the tool list, and `catalog.search` includes the `inputSchema` of those tools (and only those). A lookup can then be one search and one call per tool, or no search at all.
+
+- **Same checks.** Every condition above still applies, and so does every executor check. The plan is stored as usual and its `actionId` comes back in the summary, so `action.inspect` and `policy.explain` work on it. The receipt's `capabilityId` is `host-mediated:…`, as with `action.run`.
+- **Never more than `allow`.** When policy decides `approval_required` or `deny`, nothing runs. The error result gives `not_allowed`, the plan's `actionId`, its `decision` and its `nextStep`. `action.call` never uses a held approval, even one an operator records for its plan while the call is in flight; that approval stays unused for `action.run`. An approval-required plan continues through the usual approval flow with its `actionId`: an out-of-band capability for `action.execute`, or, with `heldApprovals`, `approve --hold` and then `action.run`.
+- **Checked at startup.** Each entry must be a catalog tool whose declared effects are all listed in `effects`, so a tool declared with a write effect can never be added. At most 64 entries, no duplicates. Arguments that fail the tool's input schema are refused before anything runs. Declared effects are the reviewed catalog's claim: whether the backend really only reads depends on the backend and its settings (for example, [disable the code graph's watcher](CODE_GRAPH.md)).
+- **Annotations.** Like `action.plan` and `action.run`, `action.call` is not annotated read-only, because each call stores a plan and a receipt in ReproGate's own store. It is non-destructive and not idempotent. It is open-world only when a listed tool declares `network_read`.
+- **Results.** The same compact result as `action.run`, with `actionId` added. The two-strike gate and compact graph views apply unchanged.
+
+Without `oneCall`, `action.call` is absent and `catalog.search` results are unchanged. Older runtimes reject the key.
 
 ### Host-held approvals
 

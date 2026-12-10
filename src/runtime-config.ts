@@ -1,14 +1,9 @@
-import {
-  closeSync,
-  fstatSync,
-  lstatSync,
-  openSync,
-  readFileSync,
-} from "node:fs";
+import { lstatSync } from "node:fs";
 import { dirname, isAbsolute, resolve } from "node:path";
 
 import * as z from "zod/v4";
 
+import { readBoundedRegularFile } from "./bounded-file.js";
 import { digestCanonical } from "./digest.js";
 import { StdioMcpConnector, type StdioBackendConfig } from "./downstream.js";
 import { SqliteExecutionStore } from "./execution-store.js";
@@ -32,7 +27,7 @@ const effectSchema = z.enum([
 const decisionSchema = z.enum(["allow", "approval_required", "deny"]);
 const stringArray = z.array(z.string().min(1));
 
-const catalogToolSchema = z
+export const catalogToolSchema = z
   .object({
     toolRef: z.string().min(1).max(256),
     serverRef: z.string().min(1),
@@ -49,7 +44,7 @@ const catalogToolSchema = z
   })
   .strict();
 
-const policySchema = z
+export const policyV1Schema = z
   .object({
     version: z.literal(1),
     defaults: z
@@ -103,12 +98,12 @@ const backendSchema = z
   })
   .strict();
 
-const runtimeConfigSchema = z
+export const runtimeConfigSchema = z
   .object({
     configVersion: z.literal(1),
     databasePath: z.string().min(1),
     catalog: z.array(catalogToolSchema).min(1),
-    policy: policySchema,
+    policy: policyV1Schema,
     backends: z.record(z.string().min(1), backendSchema),
     observer: z
       .object({
@@ -223,19 +218,11 @@ function requiredSecret(source: NodeJS.ProcessEnv, name: string): string {
 
 function readRuntimeConfigJson(path: string): unknown {
   assertAbsolute(path, "Runtime config path");
-  const descriptor = openSync(path, "r");
-  let contents: string;
-  try {
-    if (!fstatSync(descriptor).isFile()) {
-      throw new Error("Runtime config must be a regular file");
-    }
-    contents = readFileSync(descriptor, "utf8");
-  } finally {
-    closeSync(descriptor);
-  }
-  if (Buffer.byteLength(contents) > 1024 * 1024) {
-    throw new Error("Runtime config exceeds the 1 MiB limit");
-  }
+  const contents = readBoundedRegularFile(
+    path,
+    "Runtime config",
+    1024 * 1024,
+  ).toString("utf8");
 
   try {
     return JSON.parse(contents);

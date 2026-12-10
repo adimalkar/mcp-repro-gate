@@ -48,6 +48,12 @@ export const mediationConfigSchema = z
       .refine((effects) => new Set(effects).size === effects.length)
       .optional(),
     heldApprovals: z.boolean().optional(),
+    oneCall: z
+      .array(z.string().min(1).max(256))
+      .min(1)
+      .max(64)
+      .refine((refs) => new Set(refs).size === refs.length)
+      .optional(),
     maxRunsPerPlan: z.number().int().min(1).max(MAX_RUNS_PER_PLAN).optional(),
     result: z
       .object({
@@ -263,6 +269,23 @@ export class HostMediator {
         );
       this.#resolverKey = toolKey(resolver);
     }
+    // action.call runs only tools whose every effect is mediated here.
+    for (const toolRef of config.oneCall ?? []) {
+      const tool = kernel.describe(toolRef);
+      if (
+        tool === undefined ||
+        tool.effects.length === 0 ||
+        !tool.effects.every((effect) => this.#effects.has(effect))
+      )
+        throw new Error(
+          `One-call tool ${toolRef} must be a catalog tool with only mediated effects`,
+        );
+    }
+  }
+
+  /** Catalog tools action.call may plan and run in one call. */
+  get oneCallTools(): readonly string[] {
+    return this.config.oneCall ?? [];
   }
 
   /** The configured strike gate, for tool descriptions. */
@@ -316,10 +339,15 @@ export class HostMediator {
       throw new MediationError("expired");
   }
 
-  #route(plan: PlannedAction, now: Date): HeldApprovalV1 | undefined {
+  // useHeld false: only the policy-allow route, never a held approval.
+  #route(
+    plan: PlannedAction,
+    now: Date,
+    useHeld = true,
+  ): HeldApprovalV1 | undefined {
     if (plan.policy.decision === "deny")
       throw new MediationError("not_allowed");
-    if (this.runsApprovedPlans) {
+    if (useHeld && this.runsApprovedPlans) {
       let held: HeldApprovalV1 | undefined;
       try {
         held = this.executor.store.getHeldApproval(plan.envelope.actionId);
@@ -335,7 +363,7 @@ export class HostMediator {
     }
     if (plan.policy.decision !== "allow")
       throw new MediationError(
-        this.runsApprovedPlans ? "awaiting_approval" : "not_allowed",
+        useHeld && this.runsApprovedPlans ? "awaiting_approval" : "not_allowed",
       );
     const effects = plan.envelope.authority.effects;
     if (
@@ -387,15 +415,22 @@ export class HostMediator {
     return `host-mediated:${plan.envelope.actionId.slice(7)}:`;
   }
 
+  /**
+   * Run a plan. mediatedOnly (used by action.call) never takes the
+   * held-approval route, even if an approval appears for the plan between
+   * planning and this run: only policy allow and the mediated effects.
+   */
   async run(input: {
     actionId: string;
     arguments: Record<string, unknown>;
     now?: Date;
+    mediatedOnly?: boolean;
   }): Promise<MediatedRunResult> {
     const plan = this.executor.store.get(input.actionId);
     if (plan === undefined) throw new MediationError("unknown_action");
     const now = input.now ?? this.clock();
-    const held = this.#route(plan, now);
+    const useHeld = input.mediatedOnly !== true;
+    const held = this.#route(plan, now, useHeld);
     if (held !== undefined) return this.#runHeld(plan, held, input, now);
     const key = toolKey(plan.envelope.tool);
     const generation = this.#generation;
@@ -429,7 +464,7 @@ export class HostMediator {
             now,
           },
           (at) => {
-            if (this.#route(plan, at) !== undefined)
+            if (this.#route(plan, at, useHeld) !== undefined)
               throw new MediationError("stale_plan");
           },
         );

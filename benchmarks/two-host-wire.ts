@@ -9,6 +9,10 @@ import { getDefaultEnvironment } from "@modelcontextprotocol/client/stdio";
 // A stdio relay for the benchmark. Store sizes and tool names only, never
 // arguments, source, credentials, or raw tool responses.
 export const GRAPH_TOOLS = ["search_graph", "get_code_snippet"] as const;
+export const SURFACES = ["direct", "facade", "views", "one-call"] as const;
+export type Surface = (typeof SURFACES)[number];
+// Both run a graph tool through host mediation.
+const MEDIATED = new Set(["action.run", "action.call"]);
 const FACADE_TOOLS = [
   "catalog.search",
   "catalog.describe",
@@ -17,6 +21,7 @@ const FACADE_TOOLS = [
   "policy.explain",
   "action.execute",
   "action.run",
+  "action.call",
 ] as const;
 export const wireSampleSchema = z.strictObject({
   method: z.enum(["tools/list", "tools/call"]),
@@ -48,14 +53,13 @@ export function wireCallFailed(
   const result = object(message.result);
   const payload = object(result.structuredContent);
   if ("error" in message || result.isError === true) return true;
-  if (request.tool === "action.run" && payload.outcome !== "succeeded")
-    return true;
-  const mediated =
-    request.tool === "action.run" && request.graphTool !== undefined;
+  const viaHost = request.tool !== undefined && MEDIATED.has(request.tool);
+  if (viaHost && payload.outcome !== "succeeded") return true;
+  const mediated = viaHost && request.graphTool !== undefined;
   if (!mediated && !GRAPH_TOOLS.some((tool) => tool === request.tool))
     return false;
   if ("error" in payload) return true;
-  // Direct replies may be text-only. action.run puts the bounded downstream
+  // Direct replies may be text-only. Mediated runs put the bounded downstream
   // text inside structuredContent.content, after its own successful receipt.
   const content = mediated ? payload.content : result.content;
   return (
@@ -74,7 +78,7 @@ export function wireCallFailed(
 
 function main() {
   const [log, surface, command, ...args] = process.argv.slice(2);
-  if (!log || (surface !== "direct" && surface !== "facade") || !command)
+  if (!log || !SURFACES.some((known) => known === surface) || !command)
     throw new Error("Missing relay arguments");
   const allowed =
     surface === "direct" ? new Set<string>(GRAPH_TOOLS) : undefined;
@@ -137,11 +141,14 @@ function main() {
         });
         return;
       }
-      const actionId = object(params.arguments).actionId;
+      const { actionId, toolRef } = object(params.arguments);
+      // action.call names its tool; action.run names an earlier plan.
       const graphTool =
         tool === "action.run" && typeof actionId === "string"
           ? plans.get(actionId)
-          : undefined;
+          : tool === "action.call"
+            ? GRAPH_TOOLS.find((name) => toolRef === "graph." + name)
+            : undefined;
       pending.set(message.id, {
         method,
         ...(typeof tool === "string"
@@ -166,6 +173,21 @@ function main() {
       pending.delete(message.id);
       const result = object(message.result);
       const payload = object(result.structuredContent);
+      // action.call reports the plan it made, even when the run fails, so a
+      // later action.run of that plan is still attributed.
+      if (request.tool === "action.call" && request.graphTool) {
+        let actionId = payload.actionId;
+        if (actionId === undefined && Array.isArray(result.content))
+          try {
+            actionId = object(
+              JSON.parse(String(object(result.content[0]).text)),
+            ).actionId;
+          } catch {
+            // No plan was made.
+          }
+        if (typeof actionId === "string")
+          plans.set(actionId, request.graphTool);
+      }
       if (
         request.tool === "action.plan" &&
         !("error" in message) &&
