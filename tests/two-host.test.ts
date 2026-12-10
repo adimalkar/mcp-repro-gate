@@ -14,15 +14,18 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { mediationConfigSchema } from "../src/mediation.js";
 import {
   createReportWriter,
   measure,
+  mediationFor,
   pinnedDefinition,
   runTrials,
   trialSchedule,
   type Trial,
 } from "../benchmarks/two-host.js";
 import {
+  SURFACES,
   wireCallFailed,
   wireSampleSchema,
 } from "../benchmarks/two-host-wire.js";
@@ -52,11 +55,18 @@ const privateMarker = "discard-this-host-output";
 const stubHost = `
 const fs = require("node:fs");
 const env=process.env;
-const answer = JSON.stringify({path: "src/canonical-json.ts", source: env.FIXTURE_SOURCE});
+const json = JSON.stringify({path: "src/canonical-json.ts", source: env.FIXTURE_SOURCE});
+const answer = ({
+  fenced: "\\n\`\`\`json\\n" + json + "\\n\`\`\`\\n",
+  "fenced-plain": "\`\`\`\\n" + json + "\\n\`\`\`",
+  "fenced-crlf": "\\x60\\x60\\x60json \\r\\n" + json + "\\r\\n\\x60\\x60\\x60",
+  prose: "Here it is: " + json,
+  "two-fences": "\`\`\`json\\n" + json + "\\n\`\`\`\\n\`\`\`json\\n" + json + "\\n\`\`\`",
+})[env.FIXTURE_MODE] ?? json;
 const answerEvent = {type: "item.completed", item: {type: "agent_message", text: answer}};
 const calls = ["search_graph", "get_code_snippet"].map(name => ({
   method:"tools/call", bytes:37, error:false,
-  ...(env.FIXTURE_SURFACE==="direct" ? {tool:name} : {tool:"action.run",graphTool:name}),
+  ...(env.FIXTURE_SURFACE==="direct" ? {tool:name} : {tool:env.FIXTURE_SURFACE==="one-call" ? "action.call" : "action.run",graphTool:name}),
 }));
 fs.appendFileSync("wire.jsonl", calls.map(x=>JSON.stringify(x)).join("\\n")+"\\n");
 if (env.FIXTURE_HOST === "codex") {
@@ -87,7 +97,7 @@ function fixtureRun(cwd: string, trial: Trial, answer: string, mode = "ok") {
       spawnSync(process.execPath, ["-e", stubHost], options),
   );
 }
-test("rubric v2 uses exactly one complete exported function from the fixture", (t) => {
+test("rubric v3 uses exactly one complete exported function from the fixture", (t) => {
   const dir = scratch(t);
   const [trial] = trialSchedule(1, "a", "b");
   assert.ok(trial);
@@ -109,6 +119,20 @@ test("rubric v2 uses exactly one complete exported function from the fixture", (
     const run = fixtureRun(mkdtempSync(join(dir, "run-")), trial, answer);
     assert.equal(run.answerCorrect, correct);
     assert.equal(run.pass, correct);
+    assert.equal(run.answerFenced, false);
+  }
+  // One fence around the whole answer passes and is recorded; anything
+  // else around the JSON still fails.
+  for (const [mode, correct, fenced] of [
+    ["fenced", true, true],
+    ["fenced-plain", true, true],
+    ["fenced-crlf", true, true],
+    ["prose", false, false],
+    ["two-fences", false, false],
+  ] as const) {
+    const run = fixtureRun(mkdtempSync(join(dir, "run-")), trial, source, mode);
+    assert.equal(run.answerCorrect, correct, mode);
+    assert.equal(run.answerFenced, fenced, mode);
   }
   writeFileSync(file, source + "\n" + source);
   assert.throws(() => pinnedDefinition(dir, trial.task), /ambiguous/u);
@@ -250,6 +274,60 @@ test("a graph setup failure leaves the report name available", (t) => {
   assert.equal(existsSync(report), false);
 });
 
+test("repetitions rotate the surface order so each takes every position", (t) => {
+  // Within each host, every surface takes every position equally often
+  // whenever tasks × repetitions is a multiple of the surface count.
+  for (const [surfaces, repetitions] of [
+    [SURFACES, 4],
+    [["facade", "views", "one-call"], 3],
+    [["direct", "facade"], 2],
+  ] as const) {
+    const plan = trialSchedule(3, "a", "b", surfaces, repetitions);
+    const n = surfaces.length;
+    assert.equal(plan.length, 3 * 2 * n * repetitions);
+    const blocks = Array.from({ length: plan.length / n }, (_, i) =>
+      plan.slice(i * n, (i + 1) * n),
+    );
+    for (const block of blocks) {
+      assert.deepEqual(
+        block.map((trial) => trial.surface).sort(),
+        [...surfaces].sort(),
+      );
+      assert.equal(new Set(block.map((trial) => trial.host)).size, 1);
+    }
+    for (const host of ["codex", "claude"])
+      for (const surface of surfaces)
+        for (let position = 0; position < n; position++)
+          assert.equal(
+            blocks.filter(
+              (block) =>
+                block[0]?.host === host && block[position]?.surface === surface,
+            ).length,
+            (3 * repetitions) / n,
+            `${host} ${surface} ${String(position)}`,
+          );
+    assert.deepEqual(
+      [...new Set(plan.map((trial) => trial.repetition))],
+      Array.from({ length: repetitions }, (_, i) => i + 1),
+    );
+  }
+  // Every façade surface is a valid mediation configuration.
+  for (const surface of ["facade", "views", "one-call"] as const)
+    assert.ok(mediationConfigSchema.safeParse(mediationFor(surface)).success);
+  assert.deepEqual(mediationFor("one-call").oneCall, [
+    "graph.search_graph",
+    "graph.get_code_snippet",
+  ]);
+  assert.equal("oneCall" in mediationFor("views"), false);
+  assert.equal("result" in mediationFor("facade"), false);
+  // action.call results count as graph calls for a one-call trial.
+  const [oneCall] = trialSchedule(1, "a", "b", SURFACES).filter(
+    (trial) => trial.surface === "one-call",
+  );
+  assert.ok(oneCall);
+  assert.equal(fixtureRun(scratch(t), oneCall, source).pass, true);
+});
+
 test("the wire recorder counts graph application errors on both surfaces", () => {
   const direct = { tool: "search_graph" } as const;
   const facade = { tool: "action.run", graphTool: "search_graph" } as const;
@@ -269,6 +347,25 @@ test("the wire recorder counts graph application errors on both surfaces", () =>
   assert.equal(
     wireCallFailed(direct, {
       result: { content: [{ type: "text", text: '{"results":[]}' }] },
+    }),
+    false,
+  );
+  const oneCall = { tool: "action.call", graphTool: "search_graph" } as const;
+  assert.equal(
+    wireCallFailed(oneCall, {
+      result: { structuredContent: { outcome: "succeeded", content: text } },
+    }),
+    true,
+  );
+  assert.equal(
+    wireCallFailed(oneCall, {
+      result: { structuredContent: { outcome: "failed", content: [] } },
+    }),
+    true,
+  );
+  assert.equal(
+    wireCallFailed(oneCall, {
+      result: { structuredContent: { outcome: "succeeded", content: [] } },
     }),
     false,
   );
@@ -356,6 +453,37 @@ rl.on("line",line=>{const msg=JSON.parse(line);if(msg.id===1){first=msg;return;}
         });
         await reply();
       }
+      // action.call names the tool itself; no plan precedes it.
+      for (const [id, toolRef] of [
+        [7, "graph.get_code_snippet"],
+        [8, "other.search_graph"],
+      ] as const) {
+        call(id, "action.call", {
+          toolRef,
+          response: { structuredContent: { outcome: "succeeded" } },
+        });
+        await reply();
+      }
+      // A failed action.call still names its plan; a retry through
+      // action.run is attributed to the same graph tool.
+      call(9, "action.call", {
+        toolRef: "graph.search_graph",
+        response: {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify({ error: "x", actionId: "d" }),
+            },
+          ],
+        },
+      });
+      await reply();
+      call(10, "action.run", {
+        actionId: "d",
+        response: { structuredContent: { outcome: "succeeded" } },
+      });
+      await reply();
     } finally {
       child.stdin.end();
       await closed;
@@ -372,6 +500,17 @@ rl.on("line",line=>{const msg=JSON.parse(line);if(msg.id===1){first=msg;return;}
         ["get_code_snippet", true],
         ["search_graph", false],
         [undefined, false],
+        ["search_graph", false],
+      ],
+    );
+    assert.deepEqual(
+      samples
+        .filter((s) => s.tool === "action.call")
+        .map((s) => [s.graphTool, s.error]),
+      [
+        ["get_code_snippet", false],
+        [undefined, false],
+        ["search_graph", true],
       ],
     );
   },

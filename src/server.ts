@@ -4,12 +4,15 @@ import * as z from "zod/v4";
 import { demoCatalog, demoPolicy } from "./demo-config.js";
 import type { ReproGateExecutor } from "./executor.js";
 import {
+  actionCallOutputSchema,
+  actionCallStrikesOutputSchema,
   actionIdInputSchema,
   actionInspectOutputSchema,
   actionRunOutputSchema,
   actionRunStrikesOutputSchema,
   actionPlanOutputSchema,
   catalogDescribeOutputSchema,
+  catalogSearchOneCallOutputSchema,
   catalogSearchOutputSchema,
   compactPlan,
   describeCatalogTool,
@@ -78,6 +81,80 @@ function handoffResult(operation: () => unknown) {
   }
 }
 
+// The shared result of action.run and action.call: a compact summary, then
+// the bounded downstream text for text-only and structured-only hosts.
+async function mediatedRun(
+  mediator: HostMediator,
+  actionId: string,
+  toolArguments: Record<string, unknown>,
+  detail: "compact" | "full",
+  extra: { actionId?: string },
+  mediatedOnly = false,
+) {
+  try {
+    const run = await mediator.run({
+      actionId,
+      arguments: toolArguments,
+      mediatedOnly,
+    });
+    const summary = {
+      detail,
+      ...extra,
+      executionId: run.executionId,
+      outcome: run.outcome,
+      truncated: run.truncated,
+      redactions: run.redactions,
+      omittedItems: run.omittedItems,
+      ...(run.strikes === undefined ? {} : { strikes: run.strikes }),
+      ...(detail === "full"
+        ? {
+            receiptDigest: run.receiptDigest,
+            resultDigest: run.resultDigest,
+          }
+        : {}),
+    };
+    // Hosts differ: some show the model only text content, others
+    // only structuredContent. Both carry the bounded text. The text
+    // side sends it unescaped after the summary's JSON, rather than
+    // inside a JSON-escaped mirror of the whole result.
+    return {
+      content: [
+        { type: "text" as const, text: JSON.stringify(summary) },
+        ...run.content,
+      ],
+      structuredContent: { ...summary, content: run.content },
+    };
+  } catch (runError) {
+    // Refusals are stable codes; executor failures keep their message.
+    // Executor and downstream messages are bounded and redacted too.
+    if (runError instanceof MediationError && runError.strikes !== undefined)
+      return errorResult({
+        error: runError.code,
+        ...extra,
+        resolverToolRef: runError.strikes.resolverToolRef,
+        failures: runError.strikes.failures,
+      });
+    // A counted executor error tells the agent how close it is.
+    if (runError instanceof StrikeCountedError)
+      return errorResult({
+        error: mediator.redactMessage(runError.message),
+        ...extra,
+        strikes: runError.strikes,
+      });
+    return errorResult({
+      error:
+        runError instanceof MediationError
+          ? runError.code
+          : mediator.redactMessage(
+              runError instanceof Error
+                ? runError.message
+                : "Unknown execution error",
+            ),
+      ...extra,
+    });
+  }
+}
+
 export function createDemoKernel(): ReproGateKernel {
   return new ReproGateKernel(demoCatalog, demoPolicy);
 }
@@ -99,6 +176,12 @@ export function createReproGateServer(
     executor && mediator
       ? mediator.nextStep(plan)
       : nextStepFor(plan, executor !== undefined);
+  // Tools action.call can run; registered only with an executor.
+  const oneCall = new Set(
+    executor !== undefined && mediator !== undefined
+      ? mediator.oneCallTools
+      : [],
+  );
   const readOnly = {
     readOnlyHint: true,
     destructiveHint: false,
@@ -110,12 +193,17 @@ export function createReproGateServer(
     "catalog.search",
     {
       description:
-        "Search the trusted downstream tool catalog by name and description; returns no schemas. Use catalog.describe for one tool's input schema",
+        oneCall.size === 0
+          ? "Search the trusted downstream tool catalog by name and description; returns no schemas. Use catalog.describe for one tool's input schema"
+          : "Search the trusted downstream tool catalog by name and description. Returns the input schema only for tools action.call can run. Use catalog.describe for any other tool's input schema",
       inputSchema: z.object({
         query: z.string().default(""),
         limit: z.number().int().min(1).max(50).default(10),
       }),
-      outputSchema: catalogSearchOutputSchema,
+      outputSchema:
+        oneCall.size === 0
+          ? catalogSearchOutputSchema
+          : catalogSearchOneCallOutputSchema,
       annotations: readOnly,
     },
     ({ query, limit }) =>
@@ -124,6 +212,9 @@ export function createReproGateServer(
           toolRef: tool.toolRef,
           description: tool.description,
           effects: tool.effects,
+          ...(oneCall.has(tool.toolRef)
+            ? { inputSchema: tool.inputSchema }
+            : {}),
         })),
       }),
   );
@@ -286,68 +377,69 @@ export function createReproGateServer(
           openWorldHint: mediator.mediatesNetwork || mediator.runsApprovedPlans,
         },
       },
-      async ({ actionId, arguments: toolArguments, detail }) => {
-        try {
-          const run = await mediator.run({
-            actionId,
-            arguments: toolArguments,
-          });
-          const summary = {
-            detail,
-            executionId: run.executionId,
-            outcome: run.outcome,
-            truncated: run.truncated,
-            redactions: run.redactions,
-            omittedItems: run.omittedItems,
-            ...(run.strikes === undefined ? {} : { strikes: run.strikes }),
-            ...(detail === "full"
-              ? {
-                  receiptDigest: run.receiptDigest,
-                  resultDigest: run.resultDigest,
-                }
-              : {}),
-          };
-          // Hosts differ: some show the model only text content, others
-          // only structuredContent. Both carry the bounded text. The text
-          // side sends it unescaped after the summary's JSON, rather than
-          // inside a JSON-escaped mirror of the whole result.
-          return {
-            content: [
-              { type: "text" as const, text: JSON.stringify(summary) },
-              ...run.content,
-            ],
-            structuredContent: { ...summary, content: run.content },
-          };
-        } catch (runError) {
-          // Refusals are stable codes; executor failures keep their message.
-          // Executor and downstream messages are bounded and redacted too.
-          if (
-            runError instanceof MediationError &&
-            runError.strikes !== undefined
-          )
-            return errorResult({
-              error: runError.code,
-              resolverToolRef: runError.strikes.resolverToolRef,
-              failures: runError.strikes.failures,
-            });
-          // A counted executor error tells the agent how close it is.
-          if (runError instanceof StrikeCountedError)
-            return errorResult({
-              error: mediator.redactMessage(runError.message),
-              strikes: runError.strikes,
-            });
-          return error(
-            runError instanceof MediationError
-              ? runError.code
-              : mediator.redactMessage(
-                  runError instanceof Error
-                    ? runError.message
-                    : "Unknown execution error",
-                ),
-          );
-        }
-      },
+      async ({ actionId, arguments: toolArguments, detail }) =>
+        mediatedRun(mediator, actionId, toolArguments, detail, {}),
     );
+
+    const [firstOneCall, ...otherOneCalls] = mediator.oneCallTools;
+    if (firstOneCall !== undefined)
+      server.registerTool(
+        "action.call",
+        {
+          description: `Plan and run one of these read-only catalog tools in a single call: ${[firstOneCall, ...otherOneCalls].join(", ")}. catalog.search returns their input schemas. The plan, policy check, host-issued capability and receipt are the same as action.plan followed by action.run. A call that policy does not allow is planned but never run: the refusal gives its actionId, decision and nextStep. Returns a compact summary with the actionId and redacted, bounded downstream text`,
+          inputSchema: z.object({
+            toolRef: z.enum([firstOneCall, ...otherOneCalls]),
+            arguments: z.record(z.string(), z.unknown()),
+            detail: z.enum(["compact", "full"]).default("compact"),
+          }),
+          outputSchema:
+            gate === undefined
+              ? actionCallOutputSchema
+              : actionCallStrikesOutputSchema,
+          // Only listed tools whose every effect is a mediated read run
+          // here, but each call stores a plan and a receipt in ReproGate's
+          // own ledger, as action.plan and action.run do: not read-only.
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: [firstOneCall, ...otherOneCalls].some(
+              (toolRef) =>
+                kernel.describe(toolRef)?.effects.includes("network_read") ===
+                true,
+            ),
+          },
+        },
+        async ({ toolRef, arguments: toolArguments, detail }) => {
+          let plan: ReturnType<ReproGateKernel["plan"]>;
+          try {
+            plan = kernel.plan({ toolRef, arguments: toolArguments });
+          } catch (planError) {
+            return error(
+              planError instanceof Error
+                ? planError.message
+                : "Unknown planning error",
+            );
+          }
+          const actionId = plan.envelope.actionId;
+          // Never a held approval or anything policy does not allow.
+          if (plan.policy.decision !== "allow")
+            return errorResult({
+              error: "not_allowed",
+              actionId,
+              decision: plan.policy.decision,
+              nextStep: nextStep(plan),
+            });
+          return mediatedRun(
+            mediator,
+            actionId,
+            toolArguments,
+            detail,
+            { actionId },
+            true,
+          );
+        },
+      );
   }
 
   if (handoff !== undefined) {
