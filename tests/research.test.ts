@@ -1003,3 +1003,49 @@ test("declarations and reserved IPv6 space are handled", () => {
   for (const address of ["::ffff:8.8.8.8", "64:ff9b::808:808"])
     assert.equal(isBlockedAddress(address), false, address);
 });
+
+test("distillHtml distinguishes custom hyphenated tags and ignores non-document titles", () => {
+  const html = [
+    "<!DOCTYPE html><html><head>",
+    "<!-- <title>Comment title</title> -->",
+    "<script>const s = '<title>Script title</title>';</script>",
+    "<svg><title>Icon title</title></svg>",
+    "<title-bar>Not the document title</title-bar>",
+    "<title>Real &amp; </title-bar>Title</title>",
+    "</head><body>",
+    "<header-menu><p>Menu item</p></header-menu>",
+    "<nav-bar>Section link</nav-bar> ",
+    "<script-loader>Loader note</script-loader> ",
+    "<pre-wrap>Wrapped paragraph</pre-wrap>",
+    "<pre>a</pre-wrap>b\nreturn tag;</pre>",
+    "</body></html>",
+  ].join("");
+
+  const distilled = distillHtml(html);
+  assert.equal(distilled.title, "Real & Title");
+  assert.deepEqual(distilled.blocks, [
+    { kind: "text", text: "Menu item" },
+    { kind: "text", text: "Section link Loader note Wrapped paragraph" },
+    { kind: "code", text: "ab\nreturn tag;" },
+  ]);
+});
+
+test("distillHtml stays linear with repeated near-matching closing tags", () => {
+  const size = 200_000;
+  const repeats = Math.floor((size - 64) / "</pre-wrap>".length);
+  const preBody = "</pre-wrap>".repeat(repeats);
+  const html = `<title>${"</title-x>".repeat(2000)}Ok</title><pre>${preBody}end</pre>`;
+  const start = performance.now();
+  const distilled = distillHtml(html);
+  const elapsed = performance.now() - start;
+  assert.equal(distilled.title, "Ok");
+  assert.equal(distilled.blocks.length, 1);
+  const [block] = distilled.blocks;
+  assert.ok(block);
+  assert.equal(block.kind, "code");
+  assert.ok(block.text.endsWith("end"));
+  assert.ok(
+    elapsed < 1000,
+    `expected linear distillation, took ${elapsed.toFixed(1)}ms`,
+  );
+});

@@ -130,6 +130,29 @@ function isNameStart(code: number): boolean {
   return (code >= 97 && code <= 122) || (code >= 65 && code <= 90);
 }
 
+function isTagNameChar(code: number): boolean {
+  return (
+    isNameStart(code) ||
+    (code >= 48 && code <= 57) ||
+    code === 45 ||
+    code === 95 ||
+    code === 46 ||
+    code === 58
+  );
+}
+
+function isTagDelimiter(code: number): boolean {
+  return (
+    code === 32 ||
+    code === 9 ||
+    code === 10 ||
+    code === 12 ||
+    code === 13 ||
+    code === 47 ||
+    code === 62
+  );
+}
+
 interface Tag {
   name: string;
   closing: boolean;
@@ -143,16 +166,33 @@ function readTag(html: string, start: number): Tag | undefined {
   if (closing) index++;
   if (!isNameStart(html.charCodeAt(index))) return undefined;
   let finish = index;
-  while (finish < html.length) {
-    const code = html.charCodeAt(finish);
-    if (!(isNameStart(code) || (code >= 48 && code <= 57))) break;
+  while (finish < html.length && isTagNameChar(html.charCodeAt(finish))) {
     finish++;
+  }
+  if (finish < html.length && !isTagDelimiter(html.charCodeAt(finish))) {
+    return undefined;
   }
   return {
     name: html.slice(index, finish).toLowerCase(),
     closing,
     end: html.indexOf(">", finish),
   };
+}
+
+// Find the "<" index of a closing tag matching `name` at or after `from`.
+function findClosingTag(lower: string, name: string, from: number): number {
+  const needle = `</${name}`;
+  let pos = from;
+  while (pos < lower.length) {
+    const found = lower.indexOf(needle, pos);
+    if (found === -1) return -1;
+    const after = found + needle.length;
+    if (after >= lower.length || isTagDelimiter(lower.charCodeAt(after))) {
+      return found;
+    }
+    pos = after;
+  }
+  return -1;
 }
 
 // Text of an HTML fragment with its tags removed, in one pass.
@@ -189,17 +229,69 @@ function trimCode(code: string): string {
   return text.slice(start);
 }
 
+const TITLE_SKIPPED = new Set([
+  "script",
+  "style",
+  "noscript",
+  "template",
+  "svg",
+  "iframe",
+]);
+
+// Advance past an HTML comment, declaration, or processing instruction at `open`.
+function skipMarkupAt(html: string, open: number): number | undefined {
+  if (html.startsWith("<!--", open)) {
+    const close = html.indexOf("-->", open + 4);
+    return close === -1 ? html.length : close + 3;
+  }
+  // Declarations (<!DOCTYPE>), CDATA and processing instructions (<?xml?>)
+  // carry no reading content.
+  const next = html.charCodeAt(open + 1);
+  if (next === 33 || next === 63) {
+    const close = html.indexOf(">", open + 2);
+    return close === -1 ? html.length : close + 1;
+  }
+  return undefined;
+}
+
+function extractTitle(html: string, lower: string): string {
+  let index = 0;
+  while (index < html.length) {
+    const open = html.indexOf("<", index);
+    if (open === -1) return "";
+    const skipped = skipMarkupAt(html, open);
+    if (skipped !== undefined) {
+      index = skipped;
+      continue;
+    }
+    const tag = readTag(html, open);
+    if (tag === undefined) {
+      index = open + 1;
+      continue;
+    }
+    if (tag.end === -1) return "";
+    index = tag.end + 1;
+    if (tag.closing) continue;
+    if (tag.name === "title") {
+      const close = findClosingTag(lower, "title", index);
+      if (close === -1) return "";
+      return cutText(collapse(textOf(html.slice(index, close))), 300);
+    }
+    if (TITLE_SKIPPED.has(tag.name)) {
+      const close = findClosingTag(lower, tag.name, index);
+      if (close === -1) return "";
+      const after = html.indexOf(">", close);
+      if (after === -1) return "";
+      index = after + 1;
+    }
+  }
+  return "";
+}
+
 /** Reduce an HTML page to its title, readable paragraphs and code blocks. */
 export function distillHtml(html: string): Distilled {
   const lower = asciiLower(html);
-  let title = "";
-  const titleAt = lower.indexOf("<title");
-  if (titleAt !== -1) {
-    const open = html.indexOf(">", titleAt);
-    const close = open === -1 ? -1 : lower.indexOf("</title", open);
-    if (close !== -1)
-      title = cutText(collapse(textOf(html.slice(open + 1, close))), 300);
-  }
+  const title = extractTitle(html, lower);
   const blocks: DistilledBlock[] = [];
   let paragraph = "";
   const flush = () => {
@@ -215,17 +307,9 @@ export function distillHtml(html: string): Distilled {
       break;
     }
     paragraph += html.slice(index, open);
-    if (html.startsWith("<!--", open)) {
-      const close = html.indexOf("-->", open + 4);
-      index = close === -1 ? html.length : close + 3;
-      continue;
-    }
-    // Declarations (<!DOCTYPE>), CDATA and processing instructions (<?xml?>)
-    // carry no reading content.
-    const next = html.charCodeAt(open + 1);
-    if (next === 33 || next === 63) {
-      const close = html.indexOf(">", open + 2);
-      index = close === -1 ? html.length : close + 1;
+    const skipped = skipMarkupAt(html, open);
+    if (skipped !== undefined) {
+      index = skipped;
       continue;
     }
     const tag = readTag(html, open);
@@ -244,7 +328,7 @@ export function distillHtml(html: string): Distilled {
     }
     if (tag.name === "pre" || SKIPPED.has(tag.name)) {
       flush();
-      const close = lower.indexOf(`</${tag.name}`, index);
+      const close = findClosingTag(lower, tag.name, index);
       const inner = close === -1 ? html.length : close;
       if (tag.name === "pre") {
         const code = trimCode(textOf(html.slice(index, inner)));
