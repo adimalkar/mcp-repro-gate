@@ -39,7 +39,7 @@ function fixture(t: TestContext) {
   );
   const workspaceRoot = join(scratch, "workspace ü");
   const state = join(scratch, "private state");
-  mkdirSync(workspaceRoot);
+  mkdirSync(workspaceRoot, { mode: 0o755 });
   mkdirSync(state, { mode: 0o700 });
   const config = {
     configVersion: 1 as const,
