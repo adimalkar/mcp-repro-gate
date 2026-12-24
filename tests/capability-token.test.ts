@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import test from "node:test";
 
 import {
   InMemoryTokenUseStore,
   issueCapabilityToken,
   verifyAndConsumeCapabilityToken,
+  verifyCapabilityToken,
 } from "../src/capability-token.js";
 import type { Digest } from "../src/types.js";
 
@@ -121,4 +123,53 @@ test("payload tampering breaks the signature", () => {
 test("the issuer rejects invalid or non-increasing timestamps", () => {
   assert.throws(() => token("not-a-date"), /timestamps/);
   assert.throws(() => token("2026-09-07T00:00:00.000Z"), /expire after/);
+});
+
+test("non-canonical base64url MACs and payloads are rejected", () => {
+  const value = token();
+  const [prefix, payload, mac] = value.split(".");
+  assert.ok(prefix && payload && mac);
+  const alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const lastIndex = alphabet.indexOf(mac[mac.length - 1] ?? "");
+  assert.notEqual(lastIndex, -1);
+  // Flip one of the two unused trailing pad bits in the 43rd character.
+  const flippedPadMac = mac.slice(0, -1) + (alphabet[lastIndex ^ 1] ?? "");
+  const now = new Date("2026-09-07T00:30:00.000Z");
+  for (const variant of [flippedPadMac, `${mac}=`, `${mac}!`, `${mac} `]) {
+    assert.throws(
+      () =>
+        verifyCapabilityToken(
+          `${prefix}.${payload}.${variant}`,
+          binding,
+          secret,
+          now,
+        ),
+      /signature/,
+      variant,
+    );
+  }
+
+  // Even if signed by the secret, a non-canonical payload encoding is rejected.
+  const paddedPayload = `${payload}=`;
+  const paddedMac = createHmac("sha256", Buffer.from(secret))
+    .update(paddedPayload)
+    .digest()
+    .toString("base64url");
+  assert.throws(
+    () =>
+      verifyCapabilityToken(
+        `${prefix}.${paddedPayload}.${paddedMac}`,
+        binding,
+        secret,
+        now,
+      ),
+    /payload/,
+  );
+
+  // Valid token still passes and can be decoded.
+  assert.equal(
+    verifyCapabilityToken(value, binding, secret, now).jti,
+    "token-1",
+  );
 });
