@@ -10,6 +10,9 @@ const DOMAIN = "reprogate.held-approval.v1\n";
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;
+// A 32-byte HMAC-SHA256 digest encodes into 43 unpadded base64url characters.
+// Its last two pad bits must be zero.
+const MAC_PATTERN = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/u;
 
 export interface HeldApprovalV1 {
   version: 1;
@@ -98,6 +101,7 @@ export function parseHeldApproval(json: string): HeldApprovalV1 {
     typeof record.issuedAt !== "string" ||
     typeof record.expiresAt !== "string" ||
     typeof record.mac !== "string" ||
+    !MAC_PATTERN.test(record.mac) ||
     !Number.isFinite(Date.parse(record.issuedAt)) ||
     !Number.isFinite(Date.parse(record.expiresAt))
   )
@@ -115,12 +119,8 @@ export function heldApprovalMatches(
   secret: string | Uint8Array,
   now: Date,
 ): boolean {
-  let presented: Buffer;
-  try {
-    presented = Buffer.from(record.mac, "base64url");
-  } catch {
-    return false;
-  }
+  if (!MAC_PATTERN.test(record.mac)) return false;
+  const presented = Buffer.from(record.mac, "base64url");
   const expected = mac(unsigned(record), secret);
   return (
     presented.length === expected.length &&

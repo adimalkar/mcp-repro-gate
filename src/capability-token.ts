@@ -33,6 +33,10 @@ export class InMemoryTokenUseStore implements TokenUseStore {
   }
 }
 
+// A 32-byte HMAC-SHA256 digest encodes into 43 unpadded base64url characters.
+// Its last two pad bits must be zero.
+const MAC_PATTERN = /^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/u;
+
 function keyBytes(secret: string | Uint8Array): Uint8Array {
   const bytes = typeof secret === "string" ? Buffer.from(secret) : secret;
   if (bytes.byteLength < 32) {
@@ -115,6 +119,9 @@ export function verifyCapabilityToken(
     throw new Error("Malformed capability token");
   }
 
+  if (!MAC_PATTERN.test(encodedMac)) {
+    throw new Error("Invalid capability token signature");
+  }
   const received = Buffer.from(encodedMac, "base64url");
   const expected = signature(payload, keyBytes(secret));
   if (
@@ -124,9 +131,13 @@ export function verifyCapabilityToken(
     throw new Error("Invalid capability token signature");
   }
 
+  const payloadBytes = Buffer.from(payload, "base64url");
+  if (payloadBytes.toString("base64url") !== payload) {
+    throw new Error("Invalid capability token payload");
+  }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    parsed = JSON.parse(payloadBytes.toString("utf8"));
   } catch {
     throw new Error("Invalid capability token payload");
   }

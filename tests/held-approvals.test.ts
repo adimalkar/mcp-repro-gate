@@ -21,7 +21,11 @@ import type { ReproGateExecutor } from "../src/executor.js";
 import { sha256File } from "../src/file-digest.js";
 import { runHeldApproval } from "../src/held-approval-cli.js";
 import { actionInspectOutputSchema } from "../src/facade.js";
-import { createHeldApproval } from "../src/held-approval.js";
+import {
+  createHeldApproval,
+  heldApprovalMatches,
+  parseHeldApproval,
+} from "../src/held-approval.js";
 import { ReproGateKernel } from "../src/kernel.js";
 import {
   HostMediator,
@@ -567,4 +571,43 @@ test("a mistyped approve flag never prints a capability token", async (context) 
   );
   assert.notEqual(legacy.status, 0);
   assert.equal(legacy.stdout.includes("rg1."), false);
+});
+
+test("non-canonical base64url MACs in held approvals are rejected", () => {
+  const tool = {
+    toolRef: "programmatic.write",
+    serverRef: "programmatic",
+    toolName: "write",
+    description: "Write",
+    inputSchema: {},
+    effects: ["local_write" as const],
+  };
+  const kernel = new ReproGateKernel([tool], demoPolicy);
+  const now = new Date("2026-09-07T00:30:00.000Z");
+  const plan = kernel.plan({
+    toolRef: tool.toolRef,
+    arguments: {},
+    now,
+    ttlMs: 60_000,
+  });
+  const held = createHeldApproval(plan, capabilitySecret, now);
+  assert.equal(heldApprovalMatches(held, plan, capabilitySecret, now), true);
+  assert.deepEqual(parseHeldApproval(JSON.stringify(held)), held);
+
+  const alphabet =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const lastIndex = alphabet.indexOf(held.mac[held.mac.length - 1] ?? "");
+  assert.notEqual(lastIndex, -1);
+  const flippedPadMac = held.mac.slice(0, -1) + (alphabet[lastIndex ^ 1] ?? "");
+  for (const mac of [flippedPadMac, `${held.mac}=`, `${held.mac}!`, ""]) {
+    const mutated = { ...held, mac };
+    assert.throws(
+      () => parseHeldApproval(JSON.stringify(mutated)),
+      /malformed/u,
+    );
+    assert.equal(
+      heldApprovalMatches(mutated, plan, capabilitySecret, now),
+      false,
+    );
+  }
 });
