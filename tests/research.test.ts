@@ -1049,3 +1049,80 @@ test("distillHtml stays linear with repeated near-matching closing tags", () => 
     `expected linear distillation, took ${elapsed.toFixed(1)}ms`,
   );
 });
+
+test("distillHtml handles abruptly-closed and bang-closed HTML comments", () => {
+  const cases: [
+    string,
+    { title: string; blocks: { kind: string; text: string }[] },
+  ][] = [
+    [
+      "<!--><title>Empty Abrupt</title><p>Kept</p><!-- later --><p>After</p>",
+      {
+        title: "Empty Abrupt",
+        blocks: [
+          { kind: "text", text: "Kept" },
+          { kind: "text", text: "After" },
+        ],
+      },
+    ],
+    [
+      "<!---><title>Dash Abrupt</title><p>Kept</p><!-- later --><p>After</p>",
+      {
+        title: "Dash Abrupt",
+        blocks: [
+          { kind: "text", text: "Kept" },
+          { kind: "text", text: "After" },
+        ],
+      },
+    ],
+    [
+      "<!----><title>Normal Empty</title><p>Kept</p>",
+      { title: "Normal Empty", blocks: [{ kind: "text", text: "Kept" }] },
+    ],
+    [
+      "<!-- note --!><title>Bang Closed</title><p>After bang</p><!-- end -->",
+      { title: "Bang Closed", blocks: [{ kind: "text", text: "After bang" }] },
+    ],
+    [
+      "<!-- a --!b <p>Hidden</p> --><p>Visible</p>",
+      { title: "", blocks: [{ kind: "text", text: "Visible" }] },
+    ],
+    [
+      "<!-- a ---><p>Triple dash</p><!-- b ---!><p>Triple bang</p>",
+      {
+        title: "",
+        blocks: [
+          { kind: "text", text: "Triple dash" },
+          { kind: "text", text: "Triple bang" },
+        ],
+      },
+    ],
+    [
+      "<!---!><p>Still commented</p>--><p>After real end</p>",
+      { title: "", blocks: [{ kind: "text", text: "After real end" }] },
+    ],
+    [
+      "<!-- a --!---><p>After bang-dash</p><!-- b --",
+      { title: "", blocks: [{ kind: "text", text: "After bang-dash" }] },
+    ],
+  ];
+  for (const [html, expected] of cases) {
+    assert.deepEqual(distillHtml(html), expected, html);
+  }
+});
+
+test("distillHtml scans mixed and dash-heavy HTML comments in linear time", () => {
+  const inputs: [string, string][] = [
+    ["many normal comments", "<!--a-->".repeat(50_000) + "<p>end</p>"],
+    ["many bang comments", "<!--a--!>".repeat(50_000) + "<p>end</p>"],
+    ["many abrupt comments", "<!-->".repeat(50_000) + "<p>end</p>"],
+    ["long dash run", `<!--${"-".repeat(200_000)}><p>end</p>`],
+  ];
+  for (const [name, html] of inputs) {
+    const start = performance.now();
+    const distilled = distillHtml(html);
+    const elapsed = performance.now() - start;
+    assert.deepEqual(distilled.blocks, [{ kind: "text", text: "end" }], name);
+    assert.ok(elapsed < 1000, `${name}: took ${elapsed.toFixed(1)}ms`);
+  }
+});
