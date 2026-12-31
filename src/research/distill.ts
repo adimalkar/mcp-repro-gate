@@ -238,12 +238,28 @@ const TITLE_SKIPPED = new Set([
   "iframe",
 ]);
 
+// Advance past an HTML comment at `open` ("<!--"), handling HTML5 abruptly
+// closed empty comments ("<!-->", "<!--->") and bang-closed comments ("--!>").
+function skipCommentAt(html: string, open: number): number {
+  if (html.charCodeAt(open + 4) === 62) return open + 5;
+  if (html.charCodeAt(open + 4) === 45 && html.charCodeAt(open + 5) === 62) {
+    return open + 6;
+  }
+  let pos = open + 4;
+  while (pos < html.length) {
+    const dash = html.indexOf("--", pos);
+    if (dash === -1) return html.length;
+    const after = html.charCodeAt(dash + 2);
+    if (after === 62) return dash + 3;
+    if (after === 33 && html.charCodeAt(dash + 3) === 62) return dash + 4;
+    pos = after === 45 ? dash + 1 : dash + 2;
+  }
+  return html.length;
+}
+
 // Advance past an HTML comment, declaration, or processing instruction at `open`.
 function skipMarkupAt(html: string, open: number): number | undefined {
-  if (html.startsWith("<!--", open)) {
-    const close = html.indexOf("-->", open + 4);
-    return close === -1 ? html.length : close + 3;
-  }
+  if (html.startsWith("<!--", open)) return skipCommentAt(html, open);
   // Declarations (<!DOCTYPE>), CDATA and processing instructions (<?xml?>)
   // carry no reading content.
   const next = html.charCodeAt(open + 1);
