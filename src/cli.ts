@@ -33,6 +33,7 @@ import {
   createConfiguredRuntime,
   loadRuntimeConfig,
 } from "./runtime-config.js";
+import { renderDemoStory, runDemoStory } from "./demo-story.js";
 import { createDemoKernel, createReproGateServer } from "./server.js";
 
 function requiredEnvironment(name: string): string {
@@ -99,7 +100,7 @@ function verifyReceiptFile(
 }
 
 const USAGE =
-  "Usage: reprogate [serve [--config <absolute-path>] [--handoff-config <absolute-path>]|demo|approve [--config <absolute-path>] <target> <action-id>|verify-receipt [--config <absolute-path>] <receipt.json>|catalog import --config <absolute-path> --backend <name> --effects <effects> ...|artifact digest <absolute-path>|bench facade [--json]|research-server [--allow-host <host>]... [--search-endpoint <url> [--search-endpoint-private]]|bench research [--html <file> --query <text>] [--json]|handoff <hook|brief|adopt> --config <absolute-path> ...|git-review <prepare|sign|import|check|revoke|promote|resume|status|recover> ...|policy preview --config <absolute-path> (--candidate-config|--candidate-policy) <absolute-path> --cases <absolute-path>]\n";
+  "Usage: reprogate [serve [--config <absolute-path>] [--handoff-config <absolute-path>]|demo [--json]|approve [--config <absolute-path>] <target> <action-id>|verify-receipt [--config <absolute-path>] <receipt.json>|catalog import --config <absolute-path> --backend <name> --effects <effects> ...|artifact digest <absolute-path>|bench facade [--json]|research-server [--allow-host <host>]... [--search-endpoint <url> [--search-endpoint-private]]|bench research [--html <file> --query <text>] [--json]|handoff <hook|brief|adopt> --config <absolute-path> ...|git-review <prepare|sign|import|check|revoke|promote|resume|status|recover> ...|policy preview --config <absolute-path> (--candidate-config|--candidate-policy) <absolute-path> --cases <absolute-path>]\n";
 
 async function main(): Promise<void> {
   const command = process.argv[2] ?? "serve";
@@ -201,6 +202,28 @@ async function main(): Promise<void> {
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
     process.once("exit", closeResources);
+    return;
+  }
+  if (
+    command === "demo" &&
+    !(
+      process.argv.length === 3 ||
+      (process.argv.length === 4 && process.argv[3] === "--json")
+    )
+  ) {
+    process.stderr.write("Usage: reprogate demo [--json]\n");
+    process.exitCode = 2;
+    return;
+  }
+  if (command === "demo" && process.argv.length === 3) {
+    process.stdout.write(
+      renderDemoStory(runDemoStory(), {
+        color:
+          process.stdout.isTTY &&
+          process.env.NO_COLOR === undefined &&
+          process.env.TERM !== "dumb",
+      }),
+    );
     return;
   }
   if (command === "demo") {

@@ -5,11 +5,45 @@
 [![M8ven Verified](https://m8ven.ai/badge/mcp/adimalkar/mcp-repro-gate?variant=verified)](https://m8ven.ai/mcp/adimalkar/mcp-repro-gate)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-ReproGate is an action-contract layer for MCP tool execution. Its intended contract binds a policy decision or human approval to the exact tool, schema, arguments, authority, policy, and observed workspace state, then makes that binding available to an execution receipt. The current configured path does not yet enforce all of those fields at a durable write boundary.
+**Approve what your AI agent will do, not just which tool it may call.**
 
-The goal is narrower than “another MCP gateway”: make a tool action independently inspectable and make approval invalid as soon as the proposed action changes.
+ReproGate sits between an agent and its MCP tools. Every call becomes an exact plan, made of the tool, its schema, the arguments and the policy, and an approval is bound to that plan's digest. If the agent changes one argument, the approval stops working. Each approval works once. Every decision leaves evidence that can be checked offline.
 
-## Current status: Phase 2 reference path and Phase 3 Git promotion
+<p align="center">
+  <img src="docs/assets/demo.svg" alt="reprogate demo: an approval is refused when the agent changes the arguments, accepted once for the approved action, and refused on replay" width="760">
+</p>
+
+```bash
+npx mcp-repro-gate demo
+```
+
+The demo needs Node.js 22.13 or newer. It runs offline and executes nothing.
+
+## Why
+
+Most agent setups approve a tool by name ("allow `publish`") or show a person one call and then run whatever the agent sends next. Both let an approved action turn into a different one. ReproGate makes the approval and the action the same object: change the action and you need a new approval.
+
+## What it does
+
+- **Exact-action approvals.** Plans are digest-bound and policy decides `allow`, `approval_required` or `deny`, with reasons. Each approval is used at most once, and with host mediation it stays on the host, so the model never sees it.
+- **A small tool surface for agents.** Five discovery and planning tools instead of every downstream schema, with full schemas on demand. See [benchmarks](docs/BENCHMARKS.md) for measured savings.
+- **Reviewed Git changes.** An agent's patch reaches a protected branch only if it still matches what an operator signed, checked again at the moment of promotion with a compare-and-swap ref update.
+- **Evidence you can verify.** Signed execution receipts and portable Ed25519 evidence bundles that an offline verifier checks, with a statement of which effects were enforced and which were not covered.
+- **Continuity between agents.** Optional handoff tools keep goals, notes and sessions across Claude Code, Codex and worktrees.
+
+ReproGate is pre-1.0 and is not a sandbox. Read [what it does not protect against](docs/THREAT_MODEL.md) before relying on it.
+
+## Use it with an agent
+
+The default server is plan-only and uses a small demo catalog:
+
+```bash
+claude mcp add reprogate -- npx -y mcp-repro-gate serve
+```
+
+To route real tools through it, write a [runtime configuration](docs/CONFIGURATION.md) and start `serve --config /absolute/path/reprogate.json`.
+
+## What is built so far
 
 This repository contains the action-contract kernel, a plan-only MCP server by default, and the first opt-in Phase 2 execution boundary. It can:
 
@@ -37,12 +71,12 @@ This repository contains the action-contract kernel, a plan-only MCP server by d
 
 Execution is deliberately disabled in the default server and requires explicit executor wiring. The configured path is not a sandbox or a production authorization boundary. Git review authenticates a configured signing key and exact decision, not human presence or inspection. The host owns configuration, databases and key isolation. Protected-ref promotion runs only through the host-only `git-review promote` path with a version 2 configuration, and its claim is limited to that Git ref. See the [Git change contract and limits](docs/GIT_CHANGE_PROPOSAL.md).
 
-## Try it
+## Run from source
 
 Requirements: Node.js 22.13 or newer; Git workflows require Git 2.45 or newer. CI tests the maintained Node.js 22 and 24 release lines on Linux, macOS, and Windows.
 
 ```bash
-npm install
+npm ci
 npm run check
 npm run demo
 ```
